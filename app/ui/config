@@ -1,0 +1,14 @@
+{
+    ".url": {
+        "fnos-zfs-iscsi.Application": {
+            "title": "ZFS iSCSI 管理器",
+            "desc": "为飞牛 ZFS 阵列提供原生 zvol + LIO iSCSI 管理",
+            "icon": "images/icon_{0}.png",
+            "type": "url",
+            "protocol": "http",
+            "port": "32680",
+            "url": "/",
+            "allUsers": false
+        }
+    }
+}

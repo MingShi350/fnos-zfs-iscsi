@@ -1,0 +1,1720 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>fnOS ZFS iSCSI 管理器</title>
+<style>
+  :root {
+    --bg: #0f141c;
+    --bg-card: #171e29;
+    --bg-elev: #1e2736;
+    --border: #2a3547;
+    --text: #e7edf5;
+    --text-muted: #8fa0b8;
+    --primary: #3b82f6;
+    --primary-hover: #2563eb;
+    --success: #10b981;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --radius: 12px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 12px; padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 18px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 40px; height: 40px; border-radius: 10px;
+    background: linear-gradient(135deg, #2563eb, #06b6d4);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 16px; color: #fff; letter-spacing: -0.5px;
+    box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+  }
+  .brand h1 { margin: 0; font-size: 19px; font-weight: 700; }
+  .brand .sub { font-size: 12px; color: var(--text-muted); font-family: var(--mono); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+  button, .btn {
+    background: var(--bg-elev); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 7px 13px; font-size: 13px; font-weight: 500;
+    cursor: pointer; transition: all .15s; display: inline-flex; align-items: center; gap: 6px;
+  }
+  button:hover { border-color: #4b5d78; background: #253043; }
+  button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  button.primary:hover { background: var(--primary-hover); }
+  button.success { background: rgba(16,185,129,0.16); border-color: rgba(16,185,129,0.4); color: #34d399; }
+  button.warn { background: rgba(245,158,11,0.14); border-color: rgba(245,158,11,0.4); color: #fbbf24; }
+  button.danger { background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,0.4); color: #f87171; }
+  button.danger:hover { background: rgba(239,68,68,0.28); }
+  button.sm { padding: 4px 9px; font-size: 12px; border-radius: 6px; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .banner {
+    padding: 12px 15px; border-radius: 10px; margin-bottom: 14px; font-size: 13px;
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+    border: 1px solid;
+  }
+  .banner.danger { background: rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.4); color: #fecaca; }
+  .banner.warn { background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.35); color: #fde68a; }
+  .banner.info { background: rgba(59,130,246,0.1); border-color: rgba(59,130,246,0.32); color: #bfdbfe; }
+
+  .stats {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px; margin-bottom: 20px;
+  }
+  .stat-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 14px 16px;
+  }
+  .stat-label { font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+  .stat-val { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat-sub { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+
+  .tabs { display: flex; gap: 6px; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+  .tab {
+    background: transparent; border: 1px solid transparent; color: var(--text-muted);
+    padding: 7px 14px; border-radius: 8px; font-weight: 600;
+  }
+  .tab.active { background: var(--bg-elev); border-color: var(--border); color: var(--text); }
+
+  .section-head {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;
+  }
+  .section-head h2 { margin: 0; font-size: 16px; }
+
+  .card-list { display: flex; flex-direction: column; gap: 12px; }
+  .card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px;
+  }
+  .card-top {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start;
+    gap: 10px; margin-bottom: 10px;
+  }
+  .iqn { font-family: var(--mono); font-size: 14px; font-weight: 600; word-break: break-all; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600;
+    padding: 2px 8px; border-radius: 999px; border: 1px solid transparent;
+  }
+  .badge.green { background: rgba(16,185,129,0.16); color: #34d399; border-color: rgba(16,185,129,0.35); }
+  .badge.gray { background: rgba(148,163,184,0.15); color: #cbd5e1; border-color: rgba(148,163,184,0.3); }
+  .badge.amber { background: rgba(245,158,11,0.15); color: #fbbf24; border-color: rgba(245,158,11,0.35); }
+  .badge.blue { background: rgba(59,130,246,0.15); color: #60a5fa; border-color: rgba(59,130,246,0.35); }
+  .badge.red { background: rgba(239,68,68,0.15); color: #f87171; border-color: rgba(239,68,68,0.35); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+  .meta-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 8px 14px; font-size: 12px; color: var(--text-muted); margin: 10px 0;
+  }
+  .meta-grid b { color: var(--text); font-weight: 500; font-family: var(--mono); }
+
+  .sessions-box {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 12px; margin-top: 10px; font-size: 12px;
+  }
+  .session-row {
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
+    padding: 4px 0; font-family: var(--mono);
+  }
+  .session-row + .session-row { border-top: 1px dashed var(--border); }
+
+  .table-wrap { overflow-x: auto; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 11px 13px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { font-size: 12px; color: var(--text-muted); font-weight: 600; background: rgba(255,255,255,0.02); }
+  tr:last-child td { border-bottom: none; }
+  .mono { font-family: var(--mono); }
+
+  .bar { height: 7px; background: var(--bg); border-radius: 99px; overflow: hidden; margin-top: 6px; }
+  .bar > span { display: block; height: 100%; background: linear-gradient(90deg, #3b82f6, #06b6d4); }
+
+  .empty {
+    text-align: center; padding: 38px 16px; color: var(--text-muted);
+    background: var(--bg-card); border: 1px dashed var(--border); border-radius: var(--radius);
+  }
+
+  /* Modal */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(5, 8, 14, 0.72); backdrop-filter: blur(3px);
+    display: none; align-items: center; justify-content: center; padding: 16px; z-index: 100;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px;
+    width: 100%; max-width: 580px; max-height: 90vh; overflow-y: auto; padding: 20px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+  }
+  .modal h3 { margin: 0 0 14px 0; font-size: 17px; }
+  .form-row { margin-bottom: 12px; }
+  .form-row label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 5px; }
+  .form-row input, .form-row select, .form-row textarea {
+    width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 10px; font-size: 13px; font-family: inherit;
+  }
+  .form-row textarea { font-family: var(--mono); resize: vertical; min-height: 68px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .check-row { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+  .check-row input { width: auto; }
+  .hint { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+  .modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+
+  .presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin-bottom: 14px; }
+  .preset-btn {
+    text-align: left; flex-direction: column; align-items: flex-start; padding: 10px;
+    background: var(--bg); border: 1px solid var(--border);
+  }
+  .preset-btn.selected { border-color: var(--primary); background: rgba(59,130,246,0.12); }
+  .preset-btn .pt { font-size: 12px; font-weight: 600; color: var(--text); }
+  .preset-btn .pd { font-size: 11px; color: var(--text-muted); font-weight: 400; }
+
+  pre.code {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px; font-family: var(--mono); font-size: 12px; overflow-x: auto;
+    white-space: pre-wrap; word-break: break-all; margin: 6px 0 12px 0; color: #dbeafe;
+  }
+
+  .toast {
+    position: fixed; right: 20px; bottom: 20px; z-index: 200;
+    background: var(--bg-elev); border: 1px solid var(--border); color: var(--text);
+    padding: 10px 16px; border-radius: 10px; font-size: 13px;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.45); display: none; max-width: 420px;
+  }
+  .toast.ok { border-color: rgba(16,185,129,0.5); }
+  .toast.err { border-color: rgba(239,68,68,0.6); color: #fecaca; }
+
+  .login-wrap {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  .login-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px;
+    padding: 28px; width: 100%; max-width: 380px;
+  }
+  .hidden { display: none !important; }
+
+  /* Onboarding Wizard */
+  .modal.wizard-modal { max-width: 680px; }
+  .wiz-steps {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+    margin-bottom: 16px;
+  }
+  .wiz-step {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 7px 8px; font-size: 12px; color: var(--text-muted); text-align: center;
+    cursor: pointer; transition: all .15s;
+  }
+  .wiz-step.active {
+    border-color: var(--primary); background: rgba(59,130,246,0.16);
+    color: var(--text); font-weight: 600;
+  }
+  .wiz-step.done {
+    border-color: rgba(16,185,129,0.4); color: #34d399;
+  }
+  .check-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+  .check-item {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 9px 12px; font-size: 13px;
+  }
+  .choice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0 14px; }
+  .choice-card {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px; cursor: pointer; transition: all .15s; text-align: left;
+  }
+  .choice-card:hover { border-color: #4b5d78; }
+  .choice-card.selected { border-color: var(--primary); background: rgba(59,130,246,0.12); }
+  .choice-card .ct { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+  .choice-card .cd { font-size: 12px; color: var(--text-muted); line-height: 1.5; }
+  .guide-step {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 14px; margin-bottom: 10px; font-size: 13px;
+  }
+  .guide-step h4 { margin: 0 0 6px 0; font-size: 13px; color: #93c5fd; }
+  .guide-step ul { margin: 6px 0 0 18px; padding: 0; color: var(--text-muted); font-size: 12px; }
+  .guide-step li { margin-bottom: 4px; }
+  @media (max-width: 600px) {
+    .wiz-steps { grid-template-columns: 1fr 1fr; }
+    .choice-grid, .form-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div id="loginView" class="login-wrap hidden">
+  <div class="login-card">
+    <div class="brand" style="margin-bottom:18px;">
+      <div class="logo">iZ</div>
+      <div>
+        <h1>ZFS iSCSI 管理器</h1>
+        <div class="sub">请输入管理密码</div>
+      </div>
+    </div>
+    <div class="form-row">
+      <label>访问密码</label>
+      <input type="password" id="loginPassword" placeholder="输入管理密码" onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <button class="primary" style="width:100%;justify-content:center;" onclick="doLogin()">登录</button>
+  </div>
+</div>
+
+<div id="mainView" class="container hidden">
+  <header>
+    <div class="brand">
+      <div class="logo">iZ</div>
+      <div>
+        <h1>fnOS ZFS iSCSI 管理器</h1>
+        <div class="sub" id="hostSub">加载中...</div>
+      </div>
+    </div>
+    <div class="actions">
+      <button onclick="openWizard(1)">新手向导</button>
+      <button onclick="loadOverview()">刷新状态</button>
+      <button id="bootPolicyBtn" onclick="toggleBootPolicy()" title="切换 NAS 重启后是否自动导出 Target">开机策略：自动</button>
+      <button id="restoreAllBtn" onclick="restoreAll(true)" title="将所有已托管的 Target（含手动停用项）全部上线">一键上线全部</button>
+      <button onclick="openBackupModal()" title="导出或导入 Target 配置备份">配置备份</button>
+      <button onclick="openPwdModal()" id="pwdBtn">设置密码</button>
+      <button onclick="doLogout()" id="logoutBtn" class="hidden">退出</button>
+    </div>
+  </header>
+
+  <div id="banners"></div>
+
+  <div class="banner info">
+    <div>
+      <strong>数据安全提醒：</strong>重启或关机 NAS 前，请务必先在 Windows 端断开 iSCSI 连接（点卡片上的「连接指引」可一键复制断开命令），避免 NTFS 延迟写入未落盘导致 MFT 损坏。fnOS 1.2+ 官方快照会自动保护 ZFS zvol，无需额外自建快照脚本。
+    </div>
+  </div>
+
+  <div class="stats" id="statsGrid"></div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="targets" onclick="switchTab('targets')">iSCSI Targets</button>
+    <button class="tab" data-tab="zvols" onclick="switchTab('zvols')">ZFS 块设备 (zvol)</button>
+    <button class="tab" data-tab="pools" onclick="switchTab('pools')">ZFS 存储池</button>
+  </div>
+
+  <section id="tab-targets">
+    <div class="section-head">
+      <h2>iSCSI 目标列表</h2>
+      <button class="primary" id="newTargetBtn" onclick="openTargetModal()">+ 新建 Target</button>
+    </div>
+    <div id="targetsList" class="card-list"></div>
+  </section>
+
+  <section id="tab-zvols" class="hidden">
+    <div class="section-head">
+      <h2>ZFS zvol 块设备</h2>
+      <button class="primary" onclick="openZvolModal()">+ 创建 zvol</button>
+    </div>
+    <div id="zvolsContainer"></div>
+  </section>
+
+  <section id="tab-pools" class="hidden">
+    <div class="section-head">
+      <h2>ZFS 存储池状态</h2>
+    </div>
+    <div id="poolsList" class="card-list"></div>
+  </section>
+</div>
+
+<!-- Create zvol Modal -->
+<div class="modal-bg" id="zvolModal">
+  <div class="modal">
+    <h3>创建 ZFS 块设备 (zvol)</h3>
+    <div class="form-row">
+      <label>场景预设（一键填充推荐参数）</label>
+      <div class="presets" id="presetCards"></div>
+    </div>
+    <div class="form-grid">
+      <div class="form-row">
+        <label>所属 ZFS 池</label>
+        <select id="zPool"></select>
+      </div>
+      <div class="form-row">
+        <label>卷名称（如 iscsi_models）</label>
+        <input id="zName" placeholder="iscsi_data">
+      </div>
+    </div>
+    <div class="form-grid">
+      <div class="form-row">
+        <label>容量 (GB)</label>
+        <input id="zSize" type="number" min="1" value="512">
+      </div>
+      <div class="form-row">
+        <label>块大小 (volblocksize，创建后不可改)</label>
+        <select id="zBlock">
+          <option value="128K">128K（大文件/模型推荐）</option>
+          <option value="64K">64K（游戏盘/通用推荐）</option>
+          <option value="32K">32K</option>
+          <option value="16K">16K（虚拟机/数据库）</option>
+          <option value="8K">8K</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-grid">
+      <div class="form-row">
+        <label>ARC 读缓存 (primarycache)</label>
+        <select id="zCache">
+          <option value="metadata">metadata · 仅缓存元数据（省内存，大文件推荐）</option>
+          <option value="all">all · 全缓存（高频随机读写推荐）</option>
+          <option value="none">none · 不缓存（一般不建议）</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>数据压缩 (compression)</label>
+        <select id="zComp">
+          <option value="off">off · 关闭（模型/视频等不可压缩数据推荐）</option>
+          <option value="lz4">lz4 · 快速压缩（通用推荐，低 CPU 占用）</option>
+          <option value="zstd">zstd · 高压缩比（更省空间，CPU 略高）</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-grid">
+      <div class="form-row">
+        <label>日志偏好 (logbias)</label>
+        <select id="zLogbias">
+          <option value="throughput">throughput · 吞吐优先（大文件/顺序读写推荐）</option>
+          <option value="latency">latency · 低延迟优先（数据库/虚拟机随机写）</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>同步写入策略 (sync)</label>
+        <select id="zSync">
+          <option value="standard">standard · 标准模式（默认推荐，安全与性能平衡）</option>
+          <option value="always">always · 强制同步（最安全但写入明显变慢）</option>
+          <option value="disabled">disabled · 禁用同步（断电可能丢数据，不建议）</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <label class="check-row">
+        <input type="checkbox" id="zThin">
+        <span>精简置备 (Thin Provisioning，按实际写入占用池空间；取消勾选则预留全部空间)</span>
+      </label>
+    </div>
+    <div class="modal-foot">
+      <button onclick="closeModal('zvolModal')">取消</button>
+      <button class="primary" onclick="submitCreateZvol()">创建 zvol</button>
+    </div>
+  </div>
+</div>
+
+<!-- Resize zvol Modal -->
+<div class="modal-bg" id="resizeModal">
+  <div class="modal">
+    <h3>在线扩容 zvol</h3>
+    <div class="form-row">
+      <label>目标 zvol</label>
+      <input id="rName" readonly class="mono">
+    </div>
+    <div class="form-row">
+      <label>新容量 (GB，必须大于当前容量)</label>
+      <input id="rSize" type="number" min="1">
+      <div class="hint">扩容后，请在 Windows「磁盘管理」中右键卷选择「扩展卷」即可使用新增空间。</div>
+    </div>
+    <div class="modal-foot">
+      <button onclick="closeModal('resizeModal')">取消</button>
+      <button class="primary" onclick="submitResize()">确认扩容</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit zvol Props Modal -->
+<div class="modal-bg" id="propsModal">
+  <div class="modal">
+    <h3>修改 zvol 运行属性</h3>
+    <div class="form-row">
+      <label>目标 zvol</label>
+      <input id="pName" readonly class="mono">
+    </div>
+    <div class="form-grid">
+      <div class="form-row">
+        <label>ARC 读缓存 (primarycache)</label>
+        <select id="pCache">
+          <option value="metadata">metadata · 仅缓存元数据（省内存，大文件推荐）</option>
+          <option value="all">all · 全缓存（高频小文件/游戏盘推荐）</option>
+          <option value="none">none · 不缓存（数据与元数据均不入内存）</option>
+        </select>
+        <div class="hint">控制读数据是否进入 NAS 内存缓存（ARC）；选 metadata 读大模型不吃内存。</div>
+      </div>
+      <div class="form-row">
+        <label>数据压缩 (compression)</label>
+        <select id="pComp">
+          <option value="off">off · 关闭（模型/视频等不可压缩数据推荐）</option>
+          <option value="lz4">lz4 · 快速压缩（通用推荐，低 CPU 占用）</option>
+          <option value="zstd">zstd · 高压缩比（更省空间，CPU 占用略高）</option>
+        </select>
+        <div class="hint">仅对修改后新写入的数据生效，不会重新压缩盘里已有数据。</div>
+      </div>
+    </div>
+    <div class="form-grid">
+      <div class="form-row">
+        <label>日志偏好 (logbias)</label>
+        <select id="pLogbias">
+          <option value="throughput">throughput · 吞吐优先（大文件/顺序读写推荐）</option>
+          <option value="latency">latency · 低延迟优先（数据库/虚拟机随机写）</option>
+        </select>
+        <div class="hint">无独立高速 SLOG 盘时，绝大多数场景选「吞吐优先」速度更好。</div>
+      </div>
+      <div class="form-row">
+        <label>同步写入策略 (sync)</label>
+        <select id="pSync">
+          <option value="standard">standard · 标准模式（默认推荐，安全与性能平衡）</option>
+          <option value="always">always · 强制同步（最安全但写入明显变慢）</option>
+          <option value="disabled">disabled · 禁用同步（断电/崩溃可能丢数据，不建议）</option>
+        </select>
+        <div class="hint">决定 ZFS 如何响应客户端的同步刷盘请求，日常强烈建议保持 standard。</div>
+      </div>
+    </div>
+    <div class="hint" style="margin-top:4px;color:#93c5fd;">
+      提示：以上属性均支持在线热修改，保存后立即生效，无需重启 NAS 或断开 iSCSI。
+    </div>
+    <div class="modal-foot">
+      <button onclick="closeModal('propsModal')">取消</button>
+      <button class="primary" onclick="submitProps()">保存属性</button>
+    </div>
+  </div>
+</div>
+
+<!-- Snapshots Modal -->
+<div class="modal-bg" id="snapsModal">
+  <div class="modal">
+    <h3 id="snapsTitle">快照列表</h3>
+    <div class="hint" style="margin-bottom:10px;">
+      标注 <span class="badge blue">fnOS 系统快照</span> 的快照由飞牛快照应用成组管理，请勿手工单独删除，以免破坏快照组完整性。
+    </div>
+    <div id="snapsBody"></div>
+    <div class="modal-foot">
+      <button onclick="closeModal('snapsModal')">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- Create / Edit Target Modal -->
+<div class="modal-bg" id="targetModal">
+  <div class="modal">
+    <h3 id="targetModalTitle">新建 iSCSI Target</h3>
+    <div class="form-row">
+      <label>Target IQN（全局唯一标识）</label>
+      <input id="tIqn" class="mono" placeholder="iqn.2026-12.local.fnos:models">
+    </div>
+    <div class="form-grid">
+      <div class="form-row">
+        <label>绑定 ZFS zvol</label>
+        <select id="tZvol"></select>
+      </div>
+      <div class="form-row">
+        <label>监听端口</label>
+        <input id="tPort" type="number" value="3260" min="1" max="65535">
+      </div>
+    </div>
+    <div class="form-row">
+      <label class="check-row">
+        <input type="checkbox" id="tAllowAll" onchange="toggleTargetFormState()">
+        <span>允许局域网任意客户端免白名单连接（Demo 模式）</span>
+      </label>
+      <div class="hint" id="allowAllWarn" style="color:#fbbf24;display:none;">
+        注意：NTFS 不是集群文件系统，开启后切勿让两台电脑同时连接同一 Target，否则会直接写坏磁盘！
+      </div>
+    </div>
+    <div class="form-row">
+      <label>允许的客户端 Initiator IQN 白名单（每行一个）</label>
+      <textarea id="tAcls" placeholder="iqn.1991-05.com.microsoft:mypc"></textarea>
+      <div class="hint">在 Windows PowerShell 执行 <code>(Get-InitiatorPort).NodeAddress</code> 即可查看本机 IQN。</div>
+    </div>
+    <div class="form-row">
+      <label class="check-row">
+        <input type="checkbox" id="tChap" onchange="toggleTargetFormState()">
+        <span>启用单向 CHAP 认证</span>
+      </label>
+    </div>
+    <div class="form-grid hidden" id="chapFields">
+      <div class="form-row">
+        <label>CHAP 用户名</label>
+        <input id="tChapUser" placeholder="iscsiuser">
+      </div>
+      <div class="form-row">
+        <label>CHAP 密码（至少 12 位）</label>
+        <input id="tChapPass" type="password" placeholder="至少 12 个字符">
+      </div>
+    </div>
+    <div class="form-grid">
+      <div class="form-row">
+        <label class="check-row">
+          <input type="checkbox" id="tReadOnly">
+          <span>只读导出</span>
+        </label>
+      </div>
+      <div class="form-row">
+        <label class="check-row">
+          <input type="checkbox" id="tWriteCache">
+          <span>启用模拟写缓存（默认关更安全）</span>
+        </label>
+      </div>
+    </div>
+    <div class="form-row">
+      <label class="check-row">
+        <input type="checkbox" id="tAutoStart" checked>
+        <span>开机自动挂载此 Target（取消勾选则 NAS 重启后需在此页面手动点击上线）</span>
+      </label>
+    </div>
+    <div class="modal-foot">
+      <button onclick="closeModal('targetModal')">取消</button>
+      <button class="primary" onclick="submitTarget()">保存并生效</button>
+    </div>
+  </div>
+</div>
+
+<!-- Connect Guide Modal -->
+<div class="modal-bg" id="guideModal">
+  <div class="modal">
+    <h3>Windows 端连接与安全断开命令</h3>
+    <div class="form-row">
+      <label>1. 管理员 PowerShell 一键持久连接</label>
+      <pre class="code" id="guideConnect"></pre>
+      <button class="sm" onclick="copyText('guideConnect')">复制连接命令</button>
+    </div>
+    <div class="form-row" style="margin-top:14px;">
+      <label>2. 重启 / 关机 NAS 前务必先断开（保护 NTFS）</label>
+      <pre class="code" id="guideDisconnect"></pre>
+      <button class="sm" onclick="copyText('guideDisconnect')">复制断开命令</button>
+    </div>
+    <div class="modal-foot">
+      <button class="primary" onclick="closeModal('guideModal')">知道了</button>
+    </div>
+  </div>
+</div>
+
+<!-- Password Modal -->
+<div class="modal-bg" id="pwdModal">
+  <div class="modal">
+    <h3>管理面板访问密码</h3>
+    <div class="form-row">
+      <label>新密码（至少 6 位；留空保存则关闭密码验证）</label>
+      <input type="password" id="newPwd" placeholder="留空表示关闭密码保护">
+    </div>
+    <div class="modal-foot">
+      <button onclick="closeModal('pwdModal')">取消</button>
+      <button class="primary" onclick="submitPwd()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Config Backup / Restore Modal -->
+<div class="modal-bg" id="backupModal">
+  <div class="modal">
+    <h3>Target 配置备份与恢复</h3>
+    <div class="guide-step">
+      <h4>1. 导出当前配置备份 (.json)</h4>
+      <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">
+        仅导出 Target 映射配置（IQN、绑定 zvol、持久化磁盘序列号 <code>wwn_serial</code>、ACL 白名单、CHAP 及开机策略），不包含面板登录密码与磁盘文件数据。重装系统或应用后导入即可原样还原。
+      </div>
+      <button class="primary sm" onclick="downloadBackup()">下载配置备份 (.json)</button>
+    </div>
+    <div class="guide-step" style="margin-bottom:0;">
+      <h4>2. 从备份文件恢复配置</h4>
+      <div class="form-row" style="margin-top:8px;">
+        <label>选择之前导出的 .json 备份文件</label>
+        <input type="file" id="backupFile" accept=".json,application/json">
+      </div>
+      <div class="form-row" style="margin-bottom:8px;">
+        <label>导入方式</label>
+        <select id="backupMode">
+          <option value="merge">合并导入（推荐：保留现有配置，同 IQN 覆盖）</option>
+          <option value="replace">完全覆盖（用备份替换全部已托管 Target 配置）</option>
+        </select>
+        <div class="hint">导入仅写入配置文件，不会立即改动在线连接；核对无误后点击顶部「一键上线全部」即可生效。</div>
+      </div>
+      <button class="success sm" onclick="submitImportBackup()">执行导入</button>
+    </div>
+    <div class="modal-foot">
+      <button onclick="closeModal('backupModal')">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- First-Run Onboarding Wizard Modal -->
+<div class="modal-bg" id="wizardModal">
+  <div class="modal wizard-modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h3 style="margin:0;">欢迎使用 fnOS ZFS iSCSI 管理器 · 快速上手向导</h3>
+      <button class="sm" onclick="finishWizard(true)">跳过向导</button>
+    </div>
+    <div class="wiz-steps">
+      <div class="wiz-step" id="ws-1" onclick="goWizardStep(1)">1. 环境与密码</div>
+      <div class="wiz-step" id="ws-2" onclick="goWizardStep(2)">2. 开机挂载策略</div>
+      <div class="wiz-step" id="ws-3" onclick="goWizardStep(3)">3. 建盘并导出</div>
+      <div class="wiz-step" id="ws-4" onclick="goWizardStep(4)">4. Windows 教程</div>
+    </div>
+
+    <!-- Step 1: Health & Password -->
+    <div id="wiz-pane-1">
+      <div class="check-list" id="wizEnvChecks"></div>
+      <div class="form-row">
+        <label id="wizPwdLabel">设置面板访问密码（推荐，至少 6 位；留空则暂不设置）</label>
+        <input type="password" id="wizPwdInput" placeholder="输入 6 位以上管理密码（可选）">
+        <div class="hint">本面板拥有 ZFS 卷管理权限，设置密码可防止同局域网其他设备误操作。</div>
+      </div>
+      <div class="modal-foot">
+        <button onclick="finishWizard(true)">以后再说</button>
+        <button class="primary" onclick="wizSaveStep1()">下一步：开机策略 →</button>
+      </div>
+    </div>
+
+    <!-- Step 2: Boot Mount Policy -->
+    <div id="wiz-pane-2" class="hidden">
+      <div style="font-size:13px;color:var(--text-muted);margin-bottom:8px;">
+        选择 NAS 重启完成后的 iSCSI 挂载方式（之后随时可在顶部按钮切换，也支持为单个 Target 单独设置）：
+      </div>
+      <div class="choice-grid">
+        <div class="choice-card" id="wizChoiceAuto" onclick="selectWizBoot(true)">
+          <div class="ct">开机自动挂载（推荐）</div>
+          <div class="cd">NAS 开机且 ZFS 存储池就绪后，自动导出所有已开启「开机自动」的 Target，Windows 端可自动重连，省心无感。</div>
+        </div>
+        <div class="choice-card" id="wizChoiceManual" onclick="selectWizBoot(false)">
+          <div class="ct">开机后手动确认挂载</div>
+          <div class="cd">NAS 每次重启后所有 Target 默认离线，等你登录面板确认阵列健康后，再点「一键上线全部」或单个上线，更可控。</div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button onclick="goWizardStep(1)">← 上一步</button>
+        <button class="primary" onclick="wizSaveStep2()">保存并下一步 →</button>
+      </div>
+    </div>
+
+    <!-- Step 3: Create first zvol + Target -->
+    <div id="wiz-pane-3" class="hidden">
+      <div id="wizExistingHint"></div>
+      <div class="form-row">
+        <label>选择使用场景（自动填入最佳 ZFS 块大小与缓存策略）</label>
+        <div class="presets" id="wizPresetCards"></div>
+      </div>
+      <div class="form-grid">
+        <div class="form-row">
+          <label>所属 ZFS 存储池</label>
+          <select id="wizPool"></select>
+        </div>
+        <div class="form-row">
+          <label>盘名（英文/数字，如 iscsi_disk）</label>
+          <input id="wizVolName" value="iscsi_disk" oninput="updateWizIqnPreview()">
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-row">
+          <label>容量 (GB)</label>
+          <input id="wizVolSize" type="number" min="1" value="256">
+        </div>
+        <div class="form-row">
+          <label>生成的 Target IQN</label>
+          <input id="wizIqnPreview" class="mono">
+        </div>
+      </div>
+      <div class="form-row">
+        <label class="check-row">
+          <input type="checkbox" id="wizAllowAll" checked onchange="toggleWizAclBox()">
+          <span>允许局域网内连接（新手推荐，连接最方便；切勿让两台电脑同时挂载同一块盘）</span>
+        </label>
+      </div>
+      <div class="form-row hidden" id="wizAclBox">
+        <label>仅允许以下 Windows 客户端 IQN（可在 PowerShell 执行 <code>(Get-InitiatorPort).NodeAddress</code> 查看）</label>
+        <input id="wizAclInput" class="mono" placeholder="iqn.1991-05.com.microsoft:mypc">
+      </div>
+      <div class="modal-foot">
+        <button onclick="goWizardStep(2)">← 上一步</button>
+        <button onclick="goWizardStep(4)">跳过建盘，看 Windows 教程 →</button>
+        <button class="primary" id="wizCreateBtn" onclick="wizCreateFirst()">一键创建并导出</button>
+      </div>
+    </div>
+
+    <!-- Step 4: Windows Mount & Usage Guide -->
+    <div id="wiz-pane-4" class="hidden">
+      <div class="form-row" id="wizTargetSelectRow">
+        <label>查看以下 Target 的 Windows 连接命令</label>
+        <select id="wizTargetSelect" onchange="renderWizWinCommands()"></select>
+      </div>
+      <div class="guide-step">
+        <h4>第 1 步：在 Windows 持久连接 iSCSI 目标</h4>
+        <div style="font-size:12px;color:var(--text-muted);">以<strong>管理员身份</strong>打开 Windows PowerShell，粘贴执行（或打开系统自带「iSCSI 发起程序」输入 NAS IP 连接）：</div>
+        <pre class="code" id="wizWinConnect"></pre>
+        <button class="sm" onclick="copyText('wizWinConnect')">复制连接命令</button>
+      </div>
+      <div class="guide-step">
+        <h4>第 2 步：首次初始化磁盘并格式化（仅第一次需要）</h4>
+        <ul>
+          <li>右键 Windows 开始按钮 → 打开 <strong>「磁盘管理」</strong>，底部会出现一块未初始化的新磁盘；</li>
+          <li>右键左侧磁盘标签 → 选 <strong>「联机」</strong> → 再右键选 <strong>「初始化磁盘 (GPT)」</strong>；</li>
+          <li>右键右侧黑色未分配区域 → <strong>「新建简单卷」</strong> → 选择 NTFS（存放模型/视频等大文件建议将「分配单元大小」设为 <strong>64K</strong>）；</li>
+          <li>可选加固：设备管理器 → 磁盘驱动器 → 该盘属性 → 策略 → <strong>取消勾选「启用设备上的写入缓存」</strong>。</li>
+        </ul>
+      </div>
+      <div class="guide-step">
+        <h4>第 3 步：日常使用最重要的一条安全习惯</h4>
+        <div style="font-size:12px;color:#fde68a;">重启或关机 NAS 前，请先在 Windows 断开 iSCSI，避免 NTFS 延迟写入未落盘导致文件系统损坏！fnOS 1.2+ 官方快照会自动保护你的 ZFS zvol。</div>
+        <pre class="code" id="wizWinDisconnect"></pre>
+        <button class="sm" onclick="copyText('wizWinDisconnect')">复制安全断开命令</button>
+      </div>
+      <div class="modal-foot">
+        <button onclick="goWizardStep(3)">← 上一步</button>
+        <button class="primary" onclick="finishWizard(true)">完成向导，进入主界面</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+let STATE = null;
+let EDITING_IQN = null;
+let SELECTED_PRESET = 'large_files';
+let WIZARD_STEP = 1;
+let WIZARD_BOOT_AUTO = true;
+let WIZARD_PRESET = 'large_files';
+let WIZARD_CREATED_IQN = '';
+let WIZARD_AUTO_SHOWN = false;
+
+function fmtBytes(b) {
+  b = Number(b || 0);
+  if (b <= 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+  let i = 0;
+  while (b >= 1024 && i < units.length - 1) { b /= 1024; i++; }
+  return (b >= 100 ? b.toFixed(0) : b >= 10 ? b.toFixed(1) : b.toFixed(2)) + ' ' + units[i];
+}
+
+function fmtDate(ts) {
+  if (!ts) return '-';
+  const d = new Date(Number(ts) * 1000);
+  return d.toLocaleString('zh-CN', { hour12: false });
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function toast(msg, ok = true) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast ' + (ok ? 'ok' : 'err');
+  el.style.display = 'block';
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => el.style.display = 'none', 3800);
+}
+
+async function api(url, opts = {}) {
+  const res = await fetch(url, {
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    ...opts,
+  });
+  const data = await res.json().catch(() => ({ ok: false, error: '响应解析失败' }));
+  if (res.status === 401) {
+    showLogin();
+    throw new Error(data.error || '请先登录');
+  }
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error || ('请求失败 ' + res.status));
+  }
+  return data;
+}
+
+function showLogin() {
+  document.getElementById('mainView').classList.add('hidden');
+  document.getElementById('loginView').classList.remove('hidden');
+  setTimeout(() => document.getElementById('loginPassword').focus(), 50);
+}
+
+function showMain() {
+  document.getElementById('loginView').classList.add('hidden');
+  document.getElementById('mainView').classList.remove('hidden');
+}
+
+async function init() {
+  try {
+    const st = await fetch('/api/auth/status', { credentials: 'same-origin' }).then(r => r.json());
+    if (st.auth_required && !st.authenticated) {
+      showLogin();
+    } else {
+      showMain();
+      await loadOverview();
+    }
+  } catch (e) {
+    toast('无法连接后端服务: ' + e.message, false);
+  }
+}
+
+async function doLogin() {
+  const password = document.getElementById('loginPassword').value;
+  try {
+    await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ password }) });
+    document.getElementById('loginPassword').value = '';
+    showMain();
+    await loadOverview();
+  } catch (e) {
+    toast(e.message, false);
+  }
+}
+
+async function doLogout() {
+  await api('/api/auth/logout', { method: 'POST', body: '{}' });
+  showLogin();
+}
+
+async function loadOverview() {
+  try {
+    const res = await api('/api/overview');
+    STATE = res.data;
+    renderAll();
+    if (!STATE.onboarding_done && !WIZARD_AUTO_SHOWN) {
+      WIZARD_AUTO_SHOWN = true;
+      openWizard(1);
+    }
+  } catch (e) {
+    toast(e.message, false);
+  }
+}
+
+function renderAll() {
+  const d = STATE;
+  const ips = (d.local_ips || []).join(', ') || location.hostname;
+  document.getElementById('hostSub').textContent = `${d.hostname} · ${ips} · ${d.is_root ? 'root 运行' : '只读预览(非root)'}`;
+  document.getElementById('pwdBtn').textContent = d.auth_enabled ? '修改密码' : '设置密码';
+  document.getElementById('logoutBtn').classList.toggle('hidden', !d.auth_enabled);
+  const bootBtn = document.getElementById('bootPolicyBtn');
+  if (d.boot_auto_restore) {
+    bootBtn.textContent = '开机策略：自动挂载';
+    bootBtn.className = 'success';
+  } else {
+    bootBtn.textContent = '开机策略：手动确认';
+    bootBtn.className = 'warn';
+  }
+
+  // Banners & 3-state official iSCSI protection
+  const off = d.official_iscsi || { state: 'clean', official_targets: [] };
+  const isBlocked = off.state === 'blocked';
+  document.getElementById('newTargetBtn').disabled = isBlocked;
+  document.getElementById('newTargetBtn').title = isBlocked ? '检测到官方 iSCSI 冲突，已锁定 Target 写操作' : '';
+  document.getElementById('restoreAllBtn').disabled = isBlocked;
+  document.getElementById('restoreAllBtn').title = isBlocked ? '检测到官方 iSCSI 冲突，已锁定 Target 写操作' : '将所有已托管的 Target（含手动停用项）全部上线';
+
+  const banners = [];
+  if (!d.is_root) {
+    banners.push(`<div class="banner warn"><div>当前服务以非 root 身份运行，仅支持只读查看；通过飞牛应用中心安装本 .fpk 后会自动以 root 权限运行。</div></div>`);
+  }
+  if (!d.zfs_available) {
+    banners.push(`<div class="banner danger"><div>未检测到 OpenZFS 命令（zfs/zpool），本工具仅适用于包含 ZFS 存储池的飞牛系统。</div></div>`);
+  }
+  if (off.state === 'blocked') {
+    const offList = (off.official_targets || []).map(x => `<code>${esc(x.iqn)}</code> (${esc(x.reason)})`).join('、');
+    banners.push(`<div class="banner danger"><div><strong>已自动进入安全锁定模式（禁止新建/修改/删除 Target）！</strong><br>本工具与飞牛官方「iSCSI」应用<strong>互斥不可共存</strong>（官方服务启动或崩溃重启时会执行 clearconfig 清空全部 LIO Target，可能导致 Windows 磁盘损坏）。${offList ? `<br>检测到官方托管 Target：${offList} —— 如果你还有 ext4/btrfs 阵列正在使用官方 iSCSI，<strong>请勿卸载官方应用，也请勿使用本工具</strong>。` : '<br>若你仅使用 ZFS 阵列，请先断开客户端，再到「应用中心」卸载官方 iSCSI 后刷新本页即可解除锁定。'}</div></div>`);
+  } else if (off.state === 'installed_inactive') {
+    banners.push(`<div class="banner warn"><div><strong>提示：检测到飞牛官方「iSCSI」应用已安装但当前未运行</strong>（目前可正常使用本工具）。<br>请注意切勿误启或更新官方 iSCSI，<strong>日常建议多通过「配置备份」保存一份 Target 配置</strong>；后续如要对官方 iSCSI 执行修改、更新或卸载等任何操作，<strong>务必先备份 Target 配置并断开所有 Windows 客户端连接</strong>（官方卸载脚本会清空在线 Target，但不会删除 ZFS 数据），操作完再点「一键上线全部」或导入备份恢复。</div><button class="sm warn" style="white-space:nowrap;" onclick="openBackupModal()">配置备份</button></div>`);
+  }
+  const pendingOffline = (d.targets || []).filter(t => t.managed && !t.live && t.configured_enabled);
+  if (pendingOffline.length > 0 && !isBlocked) {
+    banners.push(`<div class="banner info"><div><strong>有 ${pendingOffline.length} 个托管 Target 当前未上线</strong>（${d.boot_auto_restore ? '已设为开机手动挂载或尚未启动' : '当前全局处于「开机后手动确认」模式'}），确认存储池就绪后可手动上线。</div><button class="sm primary" onclick="restoreAll(false)">上线待启动项</button></div>`);
+  }
+  if (!d.auth_enabled) {
+    banners.push(`<div class="banner warn"><div>当前未设置管理面板密码，同局域网设备可直接访问。建议设置访问密码保护 ZFS 卷操作。</div><button class="sm warn" onclick="openPwdModal()">立即设置</button></div>`);
+  }
+  document.getElementById('banners').innerHTML = banners.join('');
+
+  // Stats
+  const totalFree = d.pools.reduce((a, p) => a + p.free_bytes, 0);
+  const totalUsedZvol = d.zvols.reduce((a, z) => a + z.refer_bytes, 0);
+  const liveTargets = d.targets.filter(t => t.live).length;
+  const totalSessions = d.targets.reduce((a, t) => a + (t.active_session_count || 0), 0);
+  const arcPct = d.arc.arc_max_bytes ? Math.round((d.arc.arc_size_bytes / d.arc.arc_max_bytes) * 100) : 0;
+
+  document.getElementById('statsGrid').innerHTML = `
+    <div class="stat-card">
+      <div class="stat-label">ZFS 存储池</div>
+      <div class="stat-val">${d.pools.length} 个</div>
+      <div class="stat-sub">总可用空间 ${fmtBytes(totalFree)}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">ZFS zvol 块设备</div>
+      <div class="stat-val">${d.zvols.length} 个</div>
+      <div class="stat-sub">实际写入数据 ${fmtBytes(totalUsedZvol)}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">在线 Target / 活跃会话</div>
+      <div class="stat-val">${liveTargets} <span style="color:var(--text-muted);font-weight:400;">/</span> <span style="color:${totalSessions > 0 ? '#34d399' : 'inherit'}">${totalSessions}</span></div>
+      <div class="stat-sub">共配置 ${d.targets.length} 个 Target</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">ZFS ARC 内存缓存</div>
+      <div class="stat-val">${fmtBytes(d.arc.arc_size_bytes)}</div>
+      <div class="stat-sub">上限 ${fmtBytes(d.arc.arc_max_bytes)} (${arcPct}%) · 物理内存 ${fmtBytes(d.arc.mem_total_bytes)}</div>
+    </div>
+  `;
+
+  renderTargets();
+  renderZvols();
+  renderPools();
+}
+
+function renderTargets() {
+  const list = STATE.targets || [];
+  const el = document.getElementById('targetsList');
+  if (!list.length) {
+    el.innerHTML = `<div class="empty">还没有任何 iSCSI Target。<br>先在「ZFS 块设备」创建一个 zvol，再点右上角「+ 新建 Target」即可导出给 Windows。</div>`;
+    return;
+  }
+  el.innerHTML = list.map(t => {
+    const statusBadge = t.live
+      ? `<span class="badge green"><span class="dot"></span>在线运行</span>`
+      : `<span class="badge gray">已停用</span>`;
+    const managedBadge = t.managed
+      ? `<span class="badge blue">已托管</span>`
+      : `<span class="badge amber">外部已有 Target（未托管）</span>`;
+    const accessText = t.allow_all ? '允许局域网任意客户端' : `仅限白名单 (${(t.acls || []).length} 个)`;
+    const bootBadge = t.managed
+      ? (t.auto_start !== false
+        ? `<span class="badge gray">开机自动</span>`
+        : `<span class="badge amber">开机手动</span>`)
+      : '';
+    const sessionsHtml = t.sessions && t.sessions.length
+      ? `<div class="sessions-box">
+           <div style="color:#34d399;font-weight:600;margin-bottom:4px;">活跃客户端会话 (${t.sessions.length})：</div>
+           ${t.sessions.map(s => `<div class="session-row"><span>${esc(s.initiator_iqn)}</span><span style="color:#60a5fa">${esc(s.client_ip)}${s.dynamic ? ' · 动态' : ''} · ${esc(s.state)}</span></div>`).join('')}
+         </div>`
+      : `<div class="sessions-box" style="color:var(--text-muted);">当前无活跃客户端连接</div>`;
+
+    const iqnEnc = encodeURIComponent(t.iqn);
+    const lockAttr = (STATE.official_iscsi && STATE.official_iscsi.state === 'blocked')
+      ? 'disabled title="检测到官方 iSCSI 冲突，已锁定写操作"' : '';
+    const isOfficialTgt = (STATE.official_iscsi && STATE.official_iscsi.official_targets || []).some(x => x.iqn === t.iqn);
+    return `
+      <div class="card">
+        <div class="card-top">
+          <div>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+              <span class="iqn">${esc(t.iqn)}</span>
+              ${statusBadge} ${isOfficialTgt ? '<span class="badge red">官方 iSCSI 托管</span>' : managedBadge} ${bootBadge}
+              ${t.chap_enabled ? '<span class="badge blue">CHAP</span>' : ''}
+              ${t.read_only ? '<span class="badge amber">只读</span>' : ''}
+            </div>
+          </div>
+          <div class="actions">
+            <button class="sm" onclick="openGuide('${iqnEnc}')">连接指引</button>
+            ${!t.managed && !isOfficialTgt ? `<button class="sm success" ${lockAttr} onclick="adoptTarget('${iqnEnc}')">一键接管</button>` : ''}
+            ${t.managed ? `<button class="sm" ${lockAttr} onclick="openTargetModal('${iqnEnc}')">编辑</button>` : ''}
+            ${t.managed ? (t.live
+              ? `<button class="sm warn" ${lockAttr} onclick="toggleTarget('${iqnEnc}', false)">停用</button>`
+              : `<button class="sm success" ${lockAttr} onclick="toggleTarget('${iqnEnc}', true)">手动上线</button>`) : ''}
+            ${!isOfficialTgt ? `<button class="sm danger" ${lockAttr} onclick="deleteTarget('${iqnEnc}')">删除 Target</button>` : ''}
+          </div>
+        </div>
+        <div class="meta-grid">
+          <div>绑定 zvol：<b>${esc(t.zvol || '(未知设备)')}</b></div>
+          <div>监听端口：<b>${esc((t.portals && t.portals.join(', ')) || (':' + t.port))}</b></div>
+          <div>访问策略：<b>${esc(accessText)}</b></div>
+          <div>模拟写缓存：<b>${t.emulate_write_cache ? '开启' : '关闭(安全)'}</b></div>
+        </div>
+        ${sessionsHtml}
+      </div>
+    `;
+  }).join('');
+}
+
+function renderZvols() {
+  const list = STATE.zvols || [];
+  const el = document.getElementById('zvolsContainer');
+  if (!list.length) {
+    el.innerHTML = `<div class="empty">当前 ZFS 池中还没有 zvol 块设备，点击右上角「+ 创建 zvol」开始。</div>`;
+    return;
+  }
+  el.innerHTML = `
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>zvol 名称</th>
+            <th>逻辑容量</th>
+            <th>实际写入 / 快照占</th>
+            <th>块大小</th>
+            <th>ARC 缓存</th>
+            <th>压缩</th>
+            <th>iSCSI 状态</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${list.map(z => {
+            const zEnc = encodeURIComponent(z.name);
+            const cacheBadge = z.primarycache === 'metadata'
+              ? `<span class="badge green">metadata 省内存</span>`
+              : `<span class="badge gray">${esc(z.primarycache)}</span>`;
+            const expBadge = z.exported_by && z.exported_by.length
+              ? `<span class="badge blue">已导出 (${z.exported_by.length})</span>`
+              : `<span class="badge gray">未导出</span>`;
+            return `
+              <tr>
+                <td class="mono">${esc(z.name)}<div style="font-size:11px;color:var(--text-muted)">${z.thin ? '精简置备(Thin)' : '厚置备(Thick)'} · ${esc(z.real_dev || z.dev_path)}</div></td>
+                <td class="mono">${fmtBytes(z.volsize_bytes)}</td>
+                <td class="mono">${fmtBytes(z.refer_bytes)} <span style="color:var(--text-muted)">/ ${fmtBytes(z.snap_used_bytes)}</span></td>
+                <td class="mono">${fmtBytes(z.volblocksize_bytes)}</td>
+                <td>${cacheBadge}</td>
+                <td class="mono">${esc(z.compression)}</td>
+                <td>${expBadge}</td>
+                <td>
+                  <div class="actions">
+                    <button class="sm" onclick="openResizeModal('${zEnc}', ${Math.round(z.volsize_bytes / 1073741824)})">扩容</button>
+                    <button class="sm" onclick="openPropsModal('${zEnc}')">属性</button>
+                    <button class="sm" onclick="openSnapsModal('${zEnc}')">快照(${z.snapshot_count})</button>
+                    <button class="sm danger" onclick="destroyZvol('${zEnc}', ${z.snapshot_count})" ${z.exported_by.length ? 'disabled title="请先删除关联的 iSCSI Target"' : ''}>销毁</button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderPools() {
+  const list = STATE.pools || [];
+  const el = document.getElementById('poolsList');
+  if (!list.length) {
+    el.innerHTML = `<div class="empty">未发现任何 ZFS 存储池。</div>`;
+    return;
+  }
+  el.innerHTML = list.map(p => `
+    <div class="card">
+      <div class="card-top">
+        <div>
+          <span class="iqn">${esc(p.name)}</span>
+          ${p.mountpoint ? `<span class="badge blue" style="margin-left:8px;">挂载点 ${esc(p.mountpoint)}</span>` : ''}
+        </div>
+        <span class="badge ${p.health === 'ONLINE' ? 'green' : 'red'}">${esc(p.health)}</span>
+      </div>
+      <div class="meta-grid">
+        <div>总容量：<b>${fmtBytes(p.size_bytes)}</b></div>
+        <div>已分配：<b>${fmtBytes(p.alloc_bytes)}</b></div>
+        <div>剩余可用：<b>${fmtBytes(p.free_bytes)}</b></div>
+        <div>使用率 / 碎片：<b>${p.cap_percent}% / ${esc(p.fragmentation)}</b></div>
+      </div>
+      <div class="bar"><span style="width:${Math.min(100, p.cap_percent)}%"></span></div>
+    </div>
+  `).join('');
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  ['targets', 'zvols', 'pools'].forEach(t => {
+    document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
+  });
+}
+
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+// ---- zvol actions ----
+function openZvolModal() {
+  if (!STATE.pools.length) { toast('没有可用的 ZFS 存储池', false); return; }
+  const sel = document.getElementById('zPool');
+  sel.innerHTML = STATE.pools.map(p => `<option value="${esc(p.name)}">${esc(p.mountpoint ? p.mountpoint + ' (' + p.name + ')' : p.name)} · 可用 ${fmtBytes(p.free_bytes)}</option>`).join('');
+  document.getElementById('zName').value = '';
+  document.getElementById('zSize').value = '512';
+  renderPresetCards();
+  applyPreset('large_files');
+  openModal('zvolModal');
+}
+
+function renderPresetCards() {
+  const presets = STATE.presets || {};
+  document.getElementById('presetCards').innerHTML = Object.entries(presets).map(([k, v]) => `
+    <button type="button" class="preset-btn ${SELECTED_PRESET === k ? 'selected' : ''}" onclick="applyPreset('${k}')">
+      <span class="pt">${esc(v.label)}</span>
+      <span class="pd">${esc(v.description)}</span>
+    </button>
+  `).join('');
+}
+
+function applyPreset(key) {
+  SELECTED_PRESET = key;
+  const p = (STATE.presets || {})[key];
+  if (!p) return;
+  document.getElementById('zBlock').value = p.volblocksize;
+  document.getElementById('zCache').value = p.primarycache;
+  document.getElementById('zComp').value = p.compression;
+  document.getElementById('zLogbias').value = p.logbias;
+  document.getElementById('zSync').value = p.sync;
+  document.getElementById('zThin').checked = !!p.thin;
+  renderPresetCards();
+}
+
+async function submitCreateZvol() {
+  const payload = {
+    pool: document.getElementById('zPool').value,
+    name: document.getElementById('zName').value.trim(),
+    size_gb: parseInt(document.getElementById('zSize').value, 10),
+    volblocksize: document.getElementById('zBlock').value,
+    primarycache: document.getElementById('zCache').value,
+    compression: document.getElementById('zComp').value,
+    logbias: document.getElementById('zLogbias').value,
+    sync: document.getElementById('zSync').value,
+    thin: document.getElementById('zThin').checked,
+  };
+  try {
+    await api('/api/zvols', { method: 'POST', body: JSON.stringify(payload) });
+    closeModal('zvolModal');
+    toast('zvol 创建成功');
+    await loadOverview();
+  } catch (e) { toast(e.message, false); }
+}
+
+function openResizeModal(zEnc, curGb) {
+  document.getElementById('rName').value = decodeURIComponent(zEnc);
+  document.getElementById('rSize').value = Math.max(curGb + 100, curGb * 2);
+  openModal('resizeModal');
+}
+
+async function submitResize() {
+  const name = document.getElementById('rName').value;
+  const new_size_gb = parseInt(document.getElementById('rSize').value, 10);
+  try {
+    await api('/api/zvols/resize', { method: 'POST', body: JSON.stringify({ name, new_size_gb }) });
+    closeModal('resizeModal');
+    toast('zvol 扩容成功');
+    await loadOverview();
+  } catch (e) { toast(e.message, false); }
+}
+
+function openPropsModal(zEnc) {
+  const name = decodeURIComponent(zEnc);
+  const z = STATE.zvols.find(x => x.name === name);
+  if (!z) return;
+  document.getElementById('pName').value = name;
+  document.getElementById('pCache').value = z.primarycache;
+  document.getElementById('pComp').value = ['off','lz4','zstd'].includes(z.compression) ? z.compression : 'lz4';
+  document.getElementById('pLogbias').value = z.logbias;
+  document.getElementById('pSync').value = z.sync;
+  openModal('propsModal');
+}
+
+async function submitProps() {
+  const payload = {
+    name: document.getElementById('pName').value,
+    primarycache: document.getElementById('pCache').value,
+    compression: document.getElementById('pComp').value,
+    logbias: document.getElementById('pLogbias').value,
+    sync: document.getElementById('pSync').value,
+  };
+  try {
+    await api('/api/zvols/props', { method: 'POST', body: JSON.stringify(payload) });
+    closeModal('propsModal');
+    toast('zvol 属性已更新');
+    await loadOverview();
+  } catch (e) { toast(e.message, false); }
+}
+
+async function openSnapsModal(zEnc) {
+  const name = decodeURIComponent(zEnc);
+  document.getElementById('snapsTitle').textContent = '快照列表 · ' + name;
+  document.getElementById('snapsBody').innerHTML = '<div style="color:var(--text-muted)">加载中...</div>';
+  openModal('snapsModal');
+  try {
+    const res = await api('/api/zvols/snapshots?dataset=' + encodeURIComponent(name));
+    const snaps = res.data || [];
+    if (!snaps.length) {
+      document.getElementById('snapsBody').innerHTML = '<div class="empty">暂无快照</div>';
+      return;
+    }
+    document.getElementById('snapsBody').innerHTML = `
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>快照名</th><th>创建时间</th><th>独占</th><th>引用</th></tr></thead>
+          <tbody>
+            ${snaps.map(s => `
+              <tr>
+                <td class="mono">${esc(s.short_name)} ${s.is_fnos_managed ? '<span class="badge blue">fnOS 系统快照</span>' : ''}</td>
+                <td>${fmtDate(s.creation_ts)}</td>
+                <td class="mono">${fmtBytes(s.used_bytes)}</td>
+                <td class="mono">${fmtBytes(s.refer_bytes)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  } catch (e) {
+    document.getElementById('snapsBody').innerHTML = `<div class="banner danger">${esc(e.message)}</div>`;
+  }
+}
+
+async function destroyZvol(zEnc, snapCount) {
+  const name = decodeURIComponent(zEnc);
+  const short = name.split('/').pop();
+  const typed = prompt(`危险操作：销毁 zvol「${name}」会永久清空其中所有数据！\n${snapCount > 0 ? `注意：该卷上有 ${snapCount} 个快照将被一并删除！\n` : ''}请输入卷短名「${short}」以确认销毁：`);
+  if (typed !== short) return;
+  try {
+    await api('/api/zvols/destroy', { method: 'POST', body: JSON.stringify({ name, recursive: snapCount > 0 }) });
+    toast('zvol 已销毁');
+    await loadOverview();
+  } catch (e) { toast(e.message, false); }
+}
+
+// ---- Target actions ----
+function toggleTargetFormState() {
+  document.getElementById('allowAllWarn').style.display = document.getElementById('tAllowAll').checked ? 'block' : 'none';
+  document.getElementById('chapFields').classList.toggle('hidden', !document.getElementById('tChap').checked);
+}
+
+function openTargetModal(iqnEnc = null) {
+  const zvols = STATE.zvols || [];
+  if (!iqnEnc && !zvols.length) {
+    toast('请先在「ZFS 块设备」创建一个 zvol', false);
+    switchTab('zvols');
+    return;
+  }
+  const sel = document.getElementById('tZvol');
+  sel.innerHTML = zvols.map(z => `<option value="${esc(z.name)}">${esc(z.name)} (${fmtBytes(z.volsize_bytes)})</option>`).join('');
+
+  if (iqnEnc) {
+    const iqn = decodeURIComponent(iqnEnc);
+    const t = STATE.targets.find(x => x.iqn === iqn);
+    if (!t) return;
+    EDITING_IQN = iqn;
+    document.getElementById('targetModalTitle').textContent = '编辑 iSCSI Target';
+    document.getElementById('tIqn').value = t.iqn;
+    document.getElementById('tIqn').readOnly = true;
+    sel.value = t.zvol;
+    sel.disabled = true;
+    document.getElementById('tPort').value = t.port || 3260;
+    document.getElementById('tAllowAll').checked = !!t.allow_all;
+    document.getElementById('tAcls').value = (t.acls || []).join('\n');
+    document.getElementById('tChap').checked = !!t.chap_enabled;
+    document.getElementById('tChapUser').value = t.chap_user || '';
+    document.getElementById('tChapPass').value = '';
+    document.getElementById('tReadOnly').checked = !!t.read_only;
+    document.getElementById('tWriteCache').checked = !!t.emulate_write_cache;
+    document.getElementById('tAutoStart').checked = t.auto_start !== false;
+  } else {
+    EDITING_IQN = null;
+    document.getElementById('targetModalTitle').textContent = '新建 iSCSI Target';
+    const firstShort = (zvols[0]?.short_name || 'disk').replace(/[^a-z0-9._-]/gi, '-').toLowerCase();
+    document.getElementById('tIqn').value = (STATE.default_iqn_prefix || 'iqn.2026-12.local.fnos:') + firstShort;
+    document.getElementById('tIqn').readOnly = false;
+    sel.disabled = false;
+    document.getElementById('tPort').value = 3260;
+    document.getElementById('tAllowAll').checked = false;
+    document.getElementById('tAcls').value = '';
+    document.getElementById('tChap').checked = false;
+    document.getElementById('tChapUser').value = '';
+    document.getElementById('tChapPass').value = '';
+    document.getElementById('tReadOnly').checked = false;
+    document.getElementById('tWriteCache').checked = false;
+    document.getElementById('tAutoStart').checked = true;
+  }
+  toggleTargetFormState();
+  openModal('targetModal');
+}
+
+async function submitTarget() {
+  const acls = document.getElementById('tAcls').value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+  const payload = {
+    iqn: document.getElementById('tIqn').value.trim(),
+    zvol: document.getElementById('tZvol').value,
+    port: parseInt(document.getElementById('tPort').value, 10) || 3260,
+    allow_all: document.getElementById('tAllowAll').checked,
+    acls,
+    chap_enabled: document.getElementById('tChap').checked,
+    chap_user: document.getElementById('tChapUser').value.trim(),
+    chap_password: document.getElementById('tChapPass').value.trim(),
+    read_only: document.getElementById('tReadOnly').checked,
+    emulate_write_cache: document.getElementById('tWriteCache').checked,
+    auto_start: document.getElementById('tAutoStart').checked,
+  };
+  try {
+    await api('/api/targets', { method: 'POST', body: JSON.stringify(payload) });
+    closeModal('targetModal');
+    toast('iSCSI Target 已保存并生效');
+    await loadOverview();
+  } catch (e) { toast(e.message, false); }
+}
+
+async function adoptTarget(iqnEnc) {
+  const iqn = decodeURIComponent(iqnEnc);
+  if (!confirm(`将在线 Target「${iqn}」导入本应用配置？\n不会中断当前客户端连接，后续开机将由本应用自动恢复。`)) return;
+  try {
+    await api('/api/targets/adopt', { method: 'POST', body: JSON.stringify({ iqn }) });
+    toast('已成功接管该 Target');
+    await loadOverview();
+  } catch (e) { toast(e.message, false); }
+}
+
+async function toggleTarget(iqnEnc, enable) {
+  const iqn = decodeURIComponent(iqnEnc);
+  try {
+    await api('/api/targets/toggle', { method: 'POST', body: JSON.stringify({ iqn, enable }) });
+    toast(enable ? 'Target 已启用' : 'Target 已停用');
+    await loadOverview();
+  } catch (e) { toast(e.message, false); }
+}
+
+async function deleteTarget(iqnEnc) {
+  const iqn = decodeURIComponent(iqnEnc);
+  if (!confirm(`确定删除 iSCSI Target「${iqn}」？\n（仅停止 iSCSI 导出，绝不会删除底层的 ZFS zvol 数据）`)) return;
+  try {
+    await api('/api/targets/delete', { method: 'POST', body: JSON.stringify({ iqn, force: false }) });
+    toast('Target 已删除');
+    await loadOverview();
+  } catch (e) { toast(e.message, false); }
+}
+
+async function toggleBootPolicy() {
+  const cur = !!(STATE && STATE.boot_auto_restore);
+  const next = !cur;
+  const msg = next
+    ? '切换为「开机自动挂载」模式？\n下次 NAS 启动后，将自动上线所有勾选了「开机自动挂载」的 Target。'
+    : '切换为「开机后手动确认」模式？\n下次 NAS 启动后，所有 Target 将默认保持离线，需登录本页面确认存储池正常后再点击上线。';
+  if (!confirm(msg)) return;
+  try {
+    await api('/api/settings/boot', { method: 'POST', body: JSON.stringify({ boot_auto_restore: next }) });
+    toast(next ? '已切换为：开机自动挂载' : '已切换为：开机后手动确认挂载');
+    await loadOverview();
+  } catch (e) { toast(e.message, false); }
+}
+
+async function restoreAll(includeDisabled = true) {
+  try {
+    const res = await api('/api/targets/restore', {
+      method: 'POST',
+      body: JSON.stringify({ include_disabled: includeDisabled }),
+    });
+    const list = res.data || [];
+    const errs = list.filter(r => r.status === 'error');
+    const okCnt = list.filter(r => r.status === 'ok').length;
+    if (errs.length) {
+      toast('部分 Target 上线失败: ' + errs.map(x => x.iqn + ': ' + x.error).join('; '), false);
+    } else if (okCnt === 0) {
+      toast('没有可上线的已托管 Target（外部 Target 请先点「一键接管」）');
+    } else {
+      toast(`已同步上线 ${okCnt} 个 Target`);
+    }
+    await loadOverview();
+  } catch (e) { toast(e.message, false); }
+}
+
+function openGuide(iqnEnc) {
+  const iqn = decodeURIComponent(iqnEnc);
+  const t = STATE.targets.find(x => x.iqn === iqn);
+  const ip = (STATE.local_ips && STATE.local_ips[0]) || location.hostname;
+  const port = (t && t.port) || 3260;
+  document.getElementById('guideConnect').textContent =
+`Set-Service MSiSCSI -StartupType Automatic
+Start-Service MSiSCSI
+New-IscsiTargetPortal -TargetPortalAddress ${ip} -TargetPortalPortNumber ${port}
+Connect-IscsiTarget -NodeAddress '${iqn}' -IsPersistent $true`;
+
+  document.getElementById('guideDisconnect').textContent =
+`Get-IscsiSession | Where-Object { $_.TargetNodeAddress -eq '${iqn}' } | Disconnect-IscsiTarget -Confirm:$false`;
+  openModal('guideModal');
+}
+
+function copyText(elId) {
+  const txt = document.getElementById(elId).textContent;
+  navigator.clipboard.writeText(txt).then(() => toast('已复制到剪贴板')).catch(() => toast('复制失败，请手动选中复制', false));
+}
+
+function openPwdModal() {
+  document.getElementById('newPwd').value = '';
+  openModal('pwdModal');
+}
+
+async function submitPwd() {
+  const password = document.getElementById('newPwd').value.trim();
+  try {
+    await api('/api/auth/password', { method: 'POST', body: JSON.stringify({ password }) });
+    closeModal('pwdModal');
+    toast(password ? '管理密码已更新' : '已关闭管理密码保护');
+    await loadOverview();
+  } catch (e) { toast(e.message, false); }
+}
+
+// ---- Onboarding Wizard ----
+function openWizard(step = 1) {
+  if (!STATE) return;
+  WIZARD_BOOT_AUTO = !!STATE.boot_auto_restore;
+  WIZARD_PRESET = 'large_files';
+  renderWizStep1();
+  selectWizBoot(WIZARD_BOOT_AUTO);
+  renderWizStep3();
+  goWizardStep(step);
+  openModal('wizardModal');
+}
+
+function goWizardStep(step) {
+  WIZARD_STEP = step;
+  for (let i = 1; i <= 4; i++) {
+    document.getElementById('wiz-pane-' + i).classList.toggle('hidden', i !== step);
+    const tab = document.getElementById('ws-' + i);
+    tab.classList.toggle('active', i === step);
+    tab.classList.toggle('done', i < step);
+  }
+  if (step === 4) renderWizStep4();
+}
+
+function renderWizStep1() {
+  const d = STATE;
+  const poolOk = d.pools && d.pools.length > 0;
+  const off = d.official_iscsi || { state: 'clean', official_targets: [] };
+  const poolDesc = poolOk
+    ? `${d.pools.length} 个 ZFS 池就绪（${d.pools.map(p => p.mountpoint || p.name).join(', ')}）`
+    : '未检测到 ZFS 存储池';
+  let offBadgeClass = 'green';
+  let offDesc = '未安装官方 iSCSI，环境完全干净';
+  if (off.state === 'blocked') {
+    offBadgeClass = 'red';
+    offDesc = (off.official_targets && off.official_targets.length)
+      ? `检测到官方托管 Target，不可共存（已锁定写操作）`
+      : '官方 iSCSI 正在运行，请先卸载或停用（不可共存）';
+  } else if (off.state === 'installed_inactive') {
+    offBadgeClass = 'amber';
+    offDesc = '官方 iSCSI 已停用（多备份 Target；改/卸官方前务必先备份并断盘）';
+  }
+  document.getElementById('wizEnvChecks').innerHTML = `
+    <div class="check-item">
+      <span>ZFS 存储池检测</span>
+      <span class="badge ${poolOk ? 'green' : 'red'}">${esc(poolDesc)}</span>
+    </div>
+    <div class="check-item">
+      <span>官方 iSCSI 冲突检查</span>
+      <span class="badge ${offBadgeClass}">${esc(offDesc)}</span>
+    </div>
+    <div class="check-item">
+      <span>运行权限状态</span>
+      <span class="badge ${d.is_root ? 'green' : 'amber'}">${d.is_root ? 'root 权限正常' : '非 root（只读预览）'}</span>
+    </div>
+  `;
+  document.getElementById('wizPwdInput').value = '';
+  document.getElementById('wizPwdLabel').textContent = d.auth_enabled
+    ? '当前已设置访问密码（留空则保持原密码不变，输入新密码可修改）'
+    : '是否设置面板访问密码？（推荐，至少 6 位；留空则暂不设置）';
+}
+
+async function wizSaveStep1() {
+  const pwd = document.getElementById('wizPwdInput').value.trim();
+  if (pwd) {
+    if (pwd.length < 6) {
+      toast('管理密码至少 6 位（若暂不设置请留空）', false);
+      return;
+    }
+    try {
+      await api('/api/auth/password', { method: 'POST', body: JSON.stringify({ password: pwd }) });
+      toast('管理密码已启用');
+      const res = await api('/api/overview');
+      STATE = res.data;
+      renderAll();
+    } catch (e) {
+      toast(e.message, false);
+      return;
+    }
+  }
+  goWizardStep(2);
+}
+
+function selectWizBoot(auto) {
+  WIZARD_BOOT_AUTO = !!auto;
+  document.getElementById('wizChoiceAuto').classList.toggle('selected', WIZARD_BOOT_AUTO);
+  document.getElementById('wizChoiceManual').classList.toggle('selected', !WIZARD_BOOT_AUTO);
+}
+
+async function wizSaveStep2() {
+  try {
+    await api('/api/settings/boot', { method: 'POST', body: JSON.stringify({ boot_auto_restore: WIZARD_BOOT_AUTO }) });
+    STATE.boot_auto_restore = WIZARD_BOOT_AUTO;
+    renderAll();
+    toast(WIZARD_BOOT_AUTO ? '已设为：开机自动挂载' : '已设为：开机后手动确认挂载');
+    goWizardStep(3);
+  } catch (e) {
+    toast(e.message, false);
+  }
+}
+
+function renderWizStep3() {
+  const d = STATE;
+  const existing = d.targets || [];
+  const isBlocked = d.official_iscsi && d.official_iscsi.state === 'blocked';
+  const createBtn = document.getElementById('wizCreateBtn');
+  createBtn.disabled = !!isBlocked;
+  createBtn.title = isBlocked ? '检测到官方 iSCSI 冲突，已锁定创建' : '';
+  document.getElementById('wizExistingHint').innerHTML = isBlocked
+    ? `<div class="banner danger" style="margin-bottom:12px;"><div>检测到官方 iSCSI 冲突，已锁定创建 Target。请先处理官方 iSCSI 冲突（如另有 ext4/btrfs 阵列使用官方 iSCSI，请勿使用本工具）。</div></div>`
+    : (existing.length
+      ? `<div class="banner info" style="margin-bottom:12px;"><div>检测到当前已有 <strong>${existing.length}</strong> 个 iSCSI Target，可直接点击下方「跳过建盘，看 Windows 教程」，或在下面继续新建一块盘。</div></div>`
+      : '');
+  const sel = document.getElementById('wizPool');
+  sel.innerHTML = (d.pools || []).map(p => `<option value="${esc(p.name)}">${esc(p.mountpoint ? p.mountpoint + ' (' + p.name + ')' : p.name)} · 可用 ${fmtBytes(p.free_bytes)}</option>`).join('');
+  renderWizPresets();
+  updateWizIqnPreview();
+  toggleWizAclBox();
+}
+
+function renderWizPresets() {
+  const presets = (STATE && STATE.presets) || {};
+  document.getElementById('wizPresetCards').innerHTML = Object.entries(presets).map(([k, v]) => `
+    <button type="button" class="preset-btn ${WIZARD_PRESET === k ? 'selected' : ''}" onclick="WIZARD_PRESET='${k}';renderWizPresets()">
+      <span class="pt">${esc(v.label)}</span>
+      <span class="pd">${esc(v.description)}</span>
+    </button>
+  `).join('');
+}
+
+function updateWizIqnPreview() {
+  const v = (document.getElementById('wizVolName').value.trim() || 'disk').replace(/[^a-z0-9._-]/gi, '-').toLowerCase();
+  document.getElementById('wizIqnPreview').value = ((STATE && STATE.default_iqn_prefix) || 'iqn.2026-12.local.fnos:') + v;
+}
+
+function toggleWizAclBox() {
+  const allowAll = document.getElementById('wizAllowAll').checked;
+  document.getElementById('wizAclBox').classList.toggle('hidden', allowAll);
+}
+
+async function wizCreateFirst() {
+  const pool = document.getElementById('wizPool').value;
+  const name = document.getElementById('wizVolName').value.trim();
+  const size_gb = parseInt(document.getElementById('wizVolSize').value, 10);
+  const iqn = document.getElementById('wizIqnPreview').value.trim();
+  const allow_all = document.getElementById('wizAllowAll').checked;
+  const aclVal = document.getElementById('wizAclInput').value.trim();
+  const acls = aclVal ? [aclVal] : [];
+
+  if (!pool) { toast('没有可用的 ZFS 存储池', false); return; }
+  if (!name) { toast('请填写卷名称', false); return; }
+  if (!allow_all && !acls.length) { toast('请填写客户端 IQN，或勾选允许局域网内连接', false); return; }
+
+  const btn = document.getElementById('wizCreateBtn');
+  btn.disabled = true;
+  btn.textContent = '创建中...';
+  try {
+    const zRes = await api('/api/zvols', {
+      method: 'POST',
+      body: JSON.stringify({ pool, name, size_gb, preset: WIZARD_PRESET }),
+    });
+    const fullZvol = zRes.data.name;
+    await api('/api/targets', {
+      method: 'POST',
+      body: JSON.stringify({
+        iqn,
+        zvol: fullZvol,
+        port: 3260,
+        allow_all,
+        acls,
+        auto_start: WIZARD_BOOT_AUTO,
+      }),
+    });
+    WIZARD_CREATED_IQN = iqn;
+    toast('首个 zvol 与 iSCSI Target 已创建并上线！');
+    const ov = await api('/api/overview');
+    STATE = ov.data;
+    renderAll();
+    goWizardStep(4);
+  } catch (e) {
+    toast(e.message, false);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '一键创建并导出';
+  }
+}
+
+function renderWizStep4() {
+  const targets = (STATE && STATE.targets) || [];
+  const sel = document.getElementById('wizTargetSelect');
+  const row = document.getElementById('wizTargetSelectRow');
+  if (targets.length) {
+    row.classList.remove('hidden');
+    sel.innerHTML = targets.map(t => `<option value="${esc(t.iqn)}">${esc(t.iqn)}${t.zvol ? ' (' + esc(t.zvol.split('/').pop()) + ')' : ''}</option>`).join('');
+    if (WIZARD_CREATED_IQN && targets.some(t => t.iqn === WIZARD_CREATED_IQN)) {
+      sel.value = WIZARD_CREATED_IQN;
+    }
+  } else {
+    row.classList.add('hidden');
+    sel.innerHTML = '';
+  }
+  renderWizWinCommands();
+}
+
+function renderWizWinCommands() {
+  const targets = (STATE && STATE.targets) || [];
+  const chosen = document.getElementById('wizTargetSelect').value || WIZARD_CREATED_IQN || (targets[0] && targets[0].iqn) || 'iqn.2026-12.local.fnos:iscsi_disk';
+  const t = targets.find(x => x.iqn === chosen);
+  const ip = (STATE && STATE.local_ips && STATE.local_ips[0]) || location.hostname;
+  const port = (t && t.port) || 3260;
+
+  document.getElementById('wizWinConnect').textContent =
+`Set-Service MSiSCSI -StartupType Automatic
+Start-Service MSiSCSI
+New-IscsiTargetPortal -TargetPortalAddress ${ip} -TargetPortalPortNumber ${port}
+Connect-IscsiTarget -NodeAddress '${chosen}' -IsPersistent $true`;
+
+  document.getElementById('wizWinDisconnect').textContent =
+`Get-IscsiSession | Where-Object { $_.TargetNodeAddress -eq '${chosen}' } | Disconnect-IscsiTarget -Confirm:$false`;
+}
+
+async function finishWizard(markDone = true) {
+  closeModal('wizardModal');
+  if (markDone && STATE && !STATE.onboarding_done) {
+    try {
+      await api('/api/settings/onboarding', { method: 'POST', body: JSON.stringify({ done: true }) });
+      STATE.onboarding_done = true;
+    } catch (e) {}
+  }
+}
+
+// ---- Config Backup / Import ----
+function openBackupModal() {
+  document.getElementById('backupFile').value = '';
+  document.getElementById('backupMode').value = 'merge';
+  openModal('backupModal');
+}
+
+function downloadBackup() {
+  window.location.href = '/api/config/export';
+}
+
+async function submitImportBackup() {
+  const input = document.getElementById('backupFile');
+  const file = input.files && input.files[0];
+  if (!file) { toast('请先选择 .json 备份文件', false); return; }
+  const mode = document.getElementById('backupMode').value;
+  if (mode === 'replace' && !confirm('确定用此备份完全覆盖当前所有已托管 Target 配置？')) return;
+  try {
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+    const res = await api('/api/config/import', {
+      method: 'POST',
+      body: JSON.stringify({ config: parsed, mode }),
+    });
+    closeModal('backupModal');
+    const miss = res.missing_zvols || [];
+    if (miss.length) {
+      toast(`已导入 ${res.imported_count} 个 Target 配置（注意：本机缺少 zvol：${miss.join(', ')}）`, false);
+    } else {
+      toast(`已成功导入 ${res.imported_count} 个 Target 配置，核对后可点「一键上线全部」生效`);
+    }
+    await loadOverview();
+  } catch (e) {
+    toast('导入失败: ' + e.message, false);
+  }
+}
+
+init();
+</script>
+</body>
+</html>
