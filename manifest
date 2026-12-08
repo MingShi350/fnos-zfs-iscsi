@@ -1,11 +1,17 @@
 appname               = fnos-zfs-iscsi
-version               = 1.2.3
-display_name          = ZFS iSCSI 管理器
-desc                  = 为飞牛 fnOS ZFS 存储池提供原生 zvol + LIO iSCSI 图形化管理（注意：与飞牛官方 iSCSI 应用互斥，不可同时运行）
-platform              = all
+version               = 1.2.4
+display_name          = fnOS ZFS iSCSI 管理器
+desc                  = 为飞牛 fnOS ZFS 存储池提供原生 zvol + Linux 内核 LIO iSCSI 图形化管理（默认端口 32680）。纯 Python 标准库编写，零外部依赖；内置大模型省内存（primarycache=metadata）、游戏盘、虚拟机三套场景预设，支持在线扩容、4 步新手向导、全局/单盘开机自动或手动挂载、活跃会话防误删保护及 JSON 配置一键备份恢复，原生兼容飞牛官方快照。注意：本应用与飞牛官方「iSCSI」应用互斥，不可同时运行（检测到官方服务或官方 Target 时会自动只读锁定以保护数据）。
+platform              = x86
 source                = thirdparty
-maintainer            = MingShi350
-distributor           = MingShi350
+maintainer            = MingShi_
+maintainer_url        = https://github.com/MingShi350/fnos-zfs-iscsi
+distributor           = MingShi_
+distributor_url       = https://github.com/MingShi350/fnos-zfs-iscsi
+os_min_version        = 0.9.32
 desktop_uidir         = ui
 desktop_applaunchname = fnos-zfs-iscsi.Application
 service_port          = 32680
+checkport             = true
+ctl_stop              = true
+changelog             = v1.2.4：适配飞牛应用商店规范，完善开发者与版本元数据声明。
