@@ -53,5 +53,6 @@ fnpack build --key developer.key --cert developer.crt
 
 ## 重要提醒
 
+- **平台兼容性说明**：本应用已在 **x86_64 飞牛 fnOS 1.2+** 实机验证通过。由于采用纯 Python 3.11 标准库编写、不含任何架构相关二进制（`platform = all`），理论上兼容任何内核已编入 OpenZFS 与 LIO（`iscsi_target_mod`）模块的 ARM64 环境，但**暂未在 ARM 飞牛硬件上实测**，且低内存 ARM 盒子一般不建议运行 ZFS。
 - **重启或关机 NAS 前，请务必先在 Windows 断开 iSCSI 连接**，避免 NTFS 延迟写入未落盘导致文件系统/MFT 损坏；
 - **NTFS 不是集群文件系统**：请勿让两台主机同时以读写模式挂载同一个 iSCSI Target。
