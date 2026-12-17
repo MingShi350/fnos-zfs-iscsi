@@ -363,7 +363,7 @@ def apply_target(cfg: Dict[str, Any], wait_dev_sec: int = 10) -> Dict[str, Any]:
 
     iqn = (cfg.get("iqn") or "").strip().lower()
     if not IQN_RE.match(iqn):
-        raise LIOError(f"无效的 IQN 格式: {iqn}（示例：iqn.2026-12.local.fnos:models）")
+        raise LIOError(f"无效的 IQN 格式: {iqn}（示例：iqn.2026-12.local.zfs:models）")
 
     zvol = (cfg.get("zvol") or "").strip()
     dev_path = f"/dev/zvol/{zvol}"

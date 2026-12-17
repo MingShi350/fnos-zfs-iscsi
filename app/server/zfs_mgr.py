@@ -344,7 +344,7 @@ def destroy_zvol(full_name: str, recursive: bool = False) -> None:
     snaps = list_snapshots(full_name)
     if snaps and not recursive:
         raise ZFSError(
-            f"该 zvol 上存在 {len(snaps)} 个快照，必须勾选“同时删除关联快照”才能销毁（注意：包含 fnOS 系统快照时请谨慎）"
+            f"该 zvol 上存在 {len(snaps)} 个快照，必须勾选“同时删除关联快照”才能销毁（注意：包含系统快照时请谨慎）"
         )
     cmd = [ZFS_BIN, "destroy"]
     if recursive:

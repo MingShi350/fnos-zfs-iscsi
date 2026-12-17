@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>fnOS ZFS iSCSI 管理器</title>
+<title>ZFS iSCSI 管理器</title>
 <style>
   :root {
     --bg: #0f141c;
@@ -251,29 +251,12 @@
 </head>
 <body>
 
-<div id="loginView" class="login-wrap hidden">
-  <div class="login-card">
-    <div class="brand" style="margin-bottom:18px;">
-      <div class="logo">iZ</div>
-      <div>
-        <h1>ZFS iSCSI 管理器</h1>
-        <div class="sub">请输入管理密码</div>
-      </div>
-    </div>
-    <div class="form-row">
-      <label>访问密码</label>
-      <input type="password" id="loginPassword" placeholder="输入管理密码" onkeydown="if(event.key==='Enter')doLogin()">
-    </div>
-    <button class="primary" style="width:100%;justify-content:center;" onclick="doLogin()">登录</button>
-  </div>
-</div>
-
-<div id="mainView" class="container hidden">
+<div id="mainView" class="container">
   <header>
     <div class="brand">
       <div class="logo">iZ</div>
       <div>
-        <h1>fnOS ZFS iSCSI 管理器</h1>
+        <h1>ZFS iSCSI 管理器</h1>
         <div class="sub" id="hostSub">加载中...</div>
       </div>
     </div>
@@ -283,8 +266,6 @@
       <button id="bootPolicyBtn" onclick="toggleBootPolicy()" title="切换 NAS 重启后是否自动导出 Target">开机策略：自动</button>
       <button id="restoreAllBtn" onclick="restoreAll(true)" title="将所有已托管的 Target（含手动停用项）全部上线">一键上线全部</button>
       <button onclick="openBackupModal()" title="导出或导入 Target 配置备份">配置备份</button>
-      <button onclick="openPwdModal()" id="pwdBtn">设置密码</button>
-      <button onclick="doLogout()" id="logoutBtn" class="hidden">退出</button>
     </div>
   </header>
 
@@ -292,7 +273,7 @@
 
   <div class="banner info">
     <div>
-      <strong>数据安全提醒：</strong>重启或关机 NAS 前，请务必先在 Windows 端断开 iSCSI 连接（点卡片上的「连接指引」可一键复制断开命令），避免 NTFS 延迟写入未落盘导致 MFT 损坏。fnOS 1.2+ 官方快照会自动保护 ZFS zvol，无需额外自建快照脚本。
+      <strong>数据安全提醒：</strong>重启或关机 NAS 前，请务必先在 Windows 端断开 iSCSI 连接（点卡片上的「连接指引」可一键复制断开命令），避免 NTFS 延迟写入未落盘导致 MFT 损坏。系统 1.2+ 原生快照会自动保护 ZFS zvol，无需额外自建快照脚本。
     </div>
   </div>
 
@@ -492,7 +473,7 @@
   <div class="modal">
     <h3 id="snapsTitle">快照列表</h3>
     <div class="hint" style="margin-bottom:10px;">
-      标注 <span class="badge blue">fnOS 系统快照</span> 的快照由飞牛快照应用成组管理，请勿手工单独删除，以免破坏快照组完整性。
+      标注 <span class="badge blue">系统快照</span> 的快照由系统快照应用成组管理，请勿手工单独删除，以免破坏快照组完整性。
     </div>
     <div id="snapsBody"></div>
     <div class="modal-foot">
@@ -507,7 +488,7 @@
     <h3 id="targetModalTitle">新建 iSCSI Target</h3>
     <div class="form-row">
       <label>Target IQN（全局唯一标识）</label>
-      <input id="tIqn" class="mono" placeholder="iqn.2026-12.local.fnos:models">
+      <input id="tIqn" class="mono" placeholder="iqn.2026-12.local.zfs:models">
     </div>
     <div class="form-grid">
       <div class="form-row">
@@ -596,21 +577,6 @@
   </div>
 </div>
 
-<!-- Password Modal -->
-<div class="modal-bg" id="pwdModal">
-  <div class="modal">
-    <h3>管理面板访问密码</h3>
-    <div class="form-row">
-      <label>新密码（至少 6 位；留空保存则关闭密码验证）</label>
-      <input type="password" id="newPwd" placeholder="留空表示关闭密码保护">
-    </div>
-    <div class="modal-foot">
-      <button onclick="closeModal('pwdModal')">取消</button>
-      <button class="primary" onclick="submitPwd()">保存</button>
-    </div>
-  </div>
-</div>
-
 <!-- Config Backup / Restore Modal -->
 <div class="modal-bg" id="backupModal">
   <div class="modal">
@@ -618,7 +584,7 @@
     <div class="guide-step">
       <h4>1. 导出当前配置备份 (.json)</h4>
       <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">
-        仅导出 Target 映射配置（IQN、绑定 zvol、持久化磁盘序列号 <code>wwn_serial</code>、ACL 白名单、CHAP 及开机策略），不包含面板登录密码与磁盘文件数据。重装系统或应用后导入即可原样还原。
+        仅导出 Target 映射配置（IQN、绑定 zvol、持久化磁盘序列号 <code>wwn_serial</code>、ACL 白名单、CHAP 及开机策略），不包含磁盘文件数据。重装系统或应用后导入即可原样还原。
       </div>
       <button class="primary sm" onclick="downloadBackup()">下载配置备份 (.json)</button>
     </div>
@@ -648,27 +614,28 @@
 <div class="modal-bg" id="wizardModal">
   <div class="modal wizard-modal">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-      <h3 style="margin:0;">欢迎使用 fnOS ZFS iSCSI 管理器 · 快速上手向导</h3>
+      <h3 style="margin:0;">欢迎使用 ZFS iSCSI 管理器 · 快速上手向导</h3>
       <button class="sm" onclick="finishWizard(true)">跳过向导</button>
     </div>
     <div class="wiz-steps">
-      <div class="wiz-step" id="ws-1" onclick="goWizardStep(1)">1. 环境与密码</div>
+      <div class="wiz-step" id="ws-1" onclick="goWizardStep(1)">1. 环境与安全体检</div>
       <div class="wiz-step" id="ws-2" onclick="goWizardStep(2)">2. 开机挂载策略</div>
       <div class="wiz-step" id="ws-3" onclick="goWizardStep(3)">3. 建盘并导出</div>
       <div class="wiz-step" id="ws-4" onclick="goWizardStep(4)">4. Windows 教程</div>
     </div>
 
-    <!-- Step 1: Health & Password -->
+    <!-- Step 1: Health & Gateway Security -->
     <div id="wiz-pane-1">
       <div class="check-list" id="wizEnvChecks"></div>
-      <div class="form-row">
-        <label id="wizPwdLabel">设置面板访问密码（推荐，至少 6 位；留空则暂不设置）</label>
-        <input type="password" id="wizPwdInput" placeholder="输入 6 位以上管理密码（可选）">
-        <div class="hint">本面板拥有 ZFS 卷管理权限，设置密码可防止同局域网其他设备误操作。</div>
+      <div class="guide-step" style="margin-bottom:0;">
+        <h4>权限隔离与管理员鉴权说明</h4>
+        <div style="font-size:12px;color:var(--text-muted);line-height:1.6;">
+          本应用通过系统统一网关接入（不开放外部独立端口），仅已登录的 NAS 管理员可访问；Web 页面进程以非 root 低权限运行，底层 ZFS/LIO 操作由本地无网络端口的特权执行器受控完成。
+        </div>
       </div>
       <div class="modal-foot">
         <button onclick="finishWizard(true)">以后再说</button>
-        <button class="primary" onclick="wizSaveStep1()">下一步：开机策略 →</button>
+        <button class="primary" onclick="goWizardStep(2)">下一步：开机策略 →</button>
       </div>
     </div>
 
@@ -760,7 +727,7 @@
       </div>
       <div class="guide-step">
         <h4>第 3 步：日常使用最重要的一条安全习惯</h4>
-        <div style="font-size:12px;color:#fde68a;">重启或关机 NAS 前，请先在 Windows 断开 iSCSI，避免 NTFS 延迟写入未落盘导致文件系统损坏！fnOS 1.2+ 官方快照会自动保护你的 ZFS zvol。</div>
+        <div style="font-size:12px;color:#fde68a;">重启或关机 NAS 前，请先在 Windows 断开 iSCSI，避免 NTFS 延迟写入未落盘导致文件系统损坏！系统 1.2+ 原生快照会自动保护你的 ZFS zvol。</div>
         <pre class="code" id="wizWinDisconnect"></pre>
         <button class="sm" onclick="copyText('wizWinDisconnect')">复制安全断开命令</button>
       </div>
@@ -812,63 +779,28 @@ function toast(msg, ok = true) {
   window._toastTimer = setTimeout(() => el.style.display = 'none', 3800);
 }
 
+const API_BASE = (() => {
+  const p = location.pathname.replace(/\/+$/, '');
+  if (!p || p === '/index.html') return '';
+  return p.endsWith('/index.html') ? p.slice(0, -11) : p;
+})();
+
 async function api(url, opts = {}) {
-  const res = await fetch(url, {
+  const fullUrl = url.startsWith('/') ? (API_BASE + url) : url;
+  const res = await fetch(fullUrl, {
     headers: { 'Content-Type': 'application/json' },
     credentials: 'same-origin',
     ...opts,
   });
   const data = await res.json().catch(() => ({ ok: false, error: '响应解析失败' }));
-  if (res.status === 401) {
-    showLogin();
-    throw new Error(data.error || '请先登录');
-  }
   if (!res.ok || !data.ok) {
     throw new Error(data.error || ('请求失败 ' + res.status));
   }
   return data;
 }
 
-function showLogin() {
-  document.getElementById('mainView').classList.add('hidden');
-  document.getElementById('loginView').classList.remove('hidden');
-  setTimeout(() => document.getElementById('loginPassword').focus(), 50);
-}
-
-function showMain() {
-  document.getElementById('loginView').classList.add('hidden');
-  document.getElementById('mainView').classList.remove('hidden');
-}
-
 async function init() {
-  try {
-    const st = await fetch('/api/auth/status', { credentials: 'same-origin' }).then(r => r.json());
-    if (st.auth_required && !st.authenticated) {
-      showLogin();
-    } else {
-      showMain();
-      await loadOverview();
-    }
-  } catch (e) {
-    toast('无法连接后端服务: ' + e.message, false);
-  }
-}
-
-async function doLogin() {
-  const password = document.getElementById('loginPassword').value;
-  try {
-    await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ password }) });
-    document.getElementById('loginPassword').value = '';
-    showMain();
-    await loadOverview();
-  } catch (e) {
-    toast(e.message, false);
-  }
-}
-
-async function doLogout() {
-  await api('/api/auth/logout', { method: 'POST', body: '{}' });
-  showLogin();
+  await loadOverview();
 }
 
 async function loadOverview() {
@@ -888,9 +820,9 @@ async function loadOverview() {
 function renderAll() {
   const d = STATE;
   const ips = (d.local_ips || []).join(', ') || location.hostname;
-  document.getElementById('hostSub').textContent = `${d.hostname} · ${ips} · ${d.is_root ? 'root 运行' : '只读预览(非root)'}`;
-  document.getElementById('pwdBtn').textContent = d.auth_enabled ? '修改密码' : '设置密码';
-  document.getElementById('logoutBtn').classList.toggle('hidden', !d.auth_enabled);
+  const adminTag = d.admin_user ? `管理员 ${d.admin_user}` : '网关管理员鉴权';
+  const modeTag = d.web_non_root ? '非 root 页面隔离' : '本地调试模式';
+  document.getElementById('hostSub').textContent = `${d.hostname} · ${ips} · ${adminTag} · ${modeTag}`;
   const bootBtn = document.getElementById('bootPolicyBtn');
   if (d.boot_auto_restore) {
     bootBtn.textContent = '开机策略：自动挂载';
@@ -909,24 +841,21 @@ function renderAll() {
   document.getElementById('restoreAllBtn').title = isBlocked ? '检测到官方 iSCSI 冲突，已锁定 Target 写操作' : '将所有已托管的 Target（含手动停用项）全部上线';
 
   const banners = [];
-  if (!d.is_root) {
-    banners.push(`<div class="banner warn"><div>当前服务以非 root 身份运行，仅支持只读查看；通过飞牛应用中心安装本 .fpk 后会自动以 root 权限运行。</div></div>`);
+  if (!d.worker_privileged) {
+    banners.push(`<div class="banner warn"><div>后台特权执行进程未以 root 权限运行，仅支持只读查看；通过应用中心安装本 .fpk 后会自动启用受控特权执行器。</div></div>`);
   }
   if (!d.zfs_available) {
-    banners.push(`<div class="banner danger"><div>未检测到 OpenZFS 命令（zfs/zpool），本工具仅适用于包含 ZFS 存储池的飞牛系统。</div></div>`);
+    banners.push(`<div class="banner danger"><div>未检测到 OpenZFS 命令（zfs/zpool），本工具仅适用于包含 ZFS 存储池的系统。</div></div>`);
   }
   if (off.state === 'blocked') {
     const offList = (off.official_targets || []).map(x => `<code>${esc(x.iqn)}</code> (${esc(x.reason)})`).join('、');
-    banners.push(`<div class="banner danger"><div><strong>已自动进入安全锁定模式（禁止新建/修改/删除 Target）！</strong><br>本工具与飞牛官方「iSCSI」应用<strong>互斥不可共存</strong>（官方服务启动或崩溃重启时会执行 clearconfig 清空全部 LIO Target，可能导致 Windows 磁盘损坏）。${offList ? `<br>检测到官方托管 Target：${offList} —— 如果你还有 ext4/btrfs 阵列正在使用官方 iSCSI，<strong>请勿卸载官方应用，也请勿使用本工具</strong>。` : '<br>若你仅使用 ZFS 阵列，请先断开客户端，再到「应用中心」卸载官方 iSCSI 后刷新本页即可解除锁定。'}</div></div>`);
+    banners.push(`<div class="banner danger"><div><strong>已自动进入安全锁定模式（禁止新建/修改/删除 Target）！</strong><br>本工具与系统官方「iSCSI」应用<strong>互斥不可共存</strong>（官方服务启动或崩溃重启时会执行 clearconfig 清空全部 LIO Target，可能导致 Windows 磁盘损坏）。${offList ? `<br>检测到官方托管 Target：${offList} —— 如果你还有 ext4/btrfs 阵列正在使用官方 iSCSI，<strong>请勿卸载官方应用，也请勿使用本工具</strong>。` : '<br>若你仅使用 ZFS 阵列，请先断开客户端，再到「应用中心」卸载官方 iSCSI 后刷新本页即可解除锁定。'}</div></div>`);
   } else if (off.state === 'installed_inactive') {
-    banners.push(`<div class="banner warn"><div><strong>提示：检测到飞牛官方「iSCSI」应用已安装但当前未运行</strong>（目前可正常使用本工具）。<br>请注意切勿误启或更新官方 iSCSI，<strong>日常建议多通过「配置备份」保存一份 Target 配置</strong>；后续如要对官方 iSCSI 执行修改、更新或卸载等任何操作，<strong>务必先备份 Target 配置并断开所有 Windows 客户端连接</strong>（官方卸载脚本会清空在线 Target，但不会删除 ZFS 数据），操作完再点「一键上线全部」或导入备份恢复。</div><button class="sm warn" style="white-space:nowrap;" onclick="openBackupModal()">配置备份</button></div>`);
+    banners.push(`<div class="banner warn"><div><strong>提示：检测到系统官方「iSCSI」应用已安装但当前未运行</strong>（目前可正常使用本工具）。<br>请注意切勿误启或更新官方 iSCSI，<strong>日常建议多通过「配置备份」保存一份 Target 配置</strong>；后续如要对官方 iSCSI 执行修改、更新或卸载等任何操作，<strong>务必先备份 Target 配置并断开所有 Windows 客户端连接</strong>（官方卸载脚本会清空在线 Target，但不会删除 ZFS 数据），操作完再点「一键上线全部」或导入备份恢复。</div><button class="sm warn" style="white-space:nowrap;" onclick="openBackupModal()">配置备份</button></div>`);
   }
   const pendingOffline = (d.targets || []).filter(t => t.managed && !t.live && t.configured_enabled);
   if (pendingOffline.length > 0 && !isBlocked) {
     banners.push(`<div class="banner info"><div><strong>有 ${pendingOffline.length} 个托管 Target 当前未上线</strong>（${d.boot_auto_restore ? '已设为开机手动挂载或尚未启动' : '当前全局处于「开机后手动确认」模式'}），确认存储池就绪后可手动上线。</div><button class="sm primary" onclick="restoreAll(false)">上线待启动项</button></div>`);
-  }
-  if (!d.auth_enabled) {
-    banners.push(`<div class="banner warn"><div>当前未设置管理面板密码，同局域网设备可直接访问。建议设置访问密码保护 ZFS 卷操作。</div><button class="sm warn" onclick="openPwdModal()">立即设置</button></div>`);
   }
   document.getElementById('banners').innerHTML = banners.join('');
 
@@ -1242,7 +1171,7 @@ async function openSnapsModal(zEnc) {
           <tbody>
             ${snaps.map(s => `
               <tr>
-                <td class="mono">${esc(s.short_name)} ${s.is_fnos_managed ? '<span class="badge blue">fnOS 系统快照</span>' : ''}</td>
+                <td class="mono">${esc(s.short_name)} ${s.is_fnos_managed ? '<span class="badge blue">系统快照</span>' : ''}</td>
                 <td>${fmtDate(s.creation_ts)}</td>
                 <td class="mono">${fmtBytes(s.used_bytes)}</td>
                 <td class="mono">${fmtBytes(s.refer_bytes)}</td>
@@ -1308,7 +1237,7 @@ function openTargetModal(iqnEnc = null) {
     EDITING_IQN = null;
     document.getElementById('targetModalTitle').textContent = '新建 iSCSI Target';
     const firstShort = (zvols[0]?.short_name || 'disk').replace(/[^a-z0-9._-]/gi, '-').toLowerCase();
-    document.getElementById('tIqn').value = (STATE.default_iqn_prefix || 'iqn.2026-12.local.fnos:') + firstShort;
+    document.getElementById('tIqn').value = (STATE.default_iqn_prefix || 'iqn.2026-12.local.zfs:') + firstShort;
     document.getElementById('tIqn').readOnly = false;
     sel.disabled = false;
     document.getElementById('tPort').value = 3260;
@@ -1432,21 +1361,6 @@ function copyText(elId) {
   navigator.clipboard.writeText(txt).then(() => toast('已复制到剪贴板')).catch(() => toast('复制失败，请手动选中复制', false));
 }
 
-function openPwdModal() {
-  document.getElementById('newPwd').value = '';
-  openModal('pwdModal');
-}
-
-async function submitPwd() {
-  const password = document.getElementById('newPwd').value.trim();
-  try {
-    await api('/api/auth/password', { method: 'POST', body: JSON.stringify({ password }) });
-    closeModal('pwdModal');
-    toast(password ? '管理密码已更新' : '已关闭管理密码保护');
-    await loadOverview();
-  } catch (e) { toast(e.message, false); }
-}
-
 // ---- Onboarding Wizard ----
 function openWizard(step = 1) {
   if (!STATE) return;
@@ -1490,6 +1404,10 @@ function renderWizStep1() {
   }
   document.getElementById('wizEnvChecks').innerHTML = `
     <div class="check-item">
+      <span>系统网关管理员鉴权 &amp; 页面权限隔离</span>
+      <span class="badge green">${d.web_non_root ? '非 root 页面 · 仅管理员可访问' : '网关鉴权已启用'}</span>
+    </div>
+    <div class="check-item">
       <span>ZFS 存储池检测</span>
       <span class="badge ${poolOk ? 'green' : 'red'}">${esc(poolDesc)}</span>
     </div>
@@ -1498,35 +1416,10 @@ function renderWizStep1() {
       <span class="badge ${offBadgeClass}">${esc(offDesc)}</span>
     </div>
     <div class="check-item">
-      <span>运行权限状态</span>
-      <span class="badge ${d.is_root ? 'green' : 'amber'}">${d.is_root ? 'root 权限正常' : '非 root（只读预览）'}</span>
+      <span>后台本地特权执行器</span>
+      <span class="badge ${d.worker_privileged ? 'green' : 'amber'}">${d.worker_privileged ? '本地 Socket 就绪（无网络端口）' : '只读预览模式'}</span>
     </div>
   `;
-  document.getElementById('wizPwdInput').value = '';
-  document.getElementById('wizPwdLabel').textContent = d.auth_enabled
-    ? '当前已设置访问密码（留空则保持原密码不变，输入新密码可修改）'
-    : '是否设置面板访问密码？（推荐，至少 6 位；留空则暂不设置）';
-}
-
-async function wizSaveStep1() {
-  const pwd = document.getElementById('wizPwdInput').value.trim();
-  if (pwd) {
-    if (pwd.length < 6) {
-      toast('管理密码至少 6 位（若暂不设置请留空）', false);
-      return;
-    }
-    try {
-      await api('/api/auth/password', { method: 'POST', body: JSON.stringify({ password: pwd }) });
-      toast('管理密码已启用');
-      const res = await api('/api/overview');
-      STATE = res.data;
-      renderAll();
-    } catch (e) {
-      toast(e.message, false);
-      return;
-    }
-  }
-  goWizardStep(2);
 }
 
 function selectWizBoot(auto) {
@@ -1578,7 +1471,7 @@ function renderWizPresets() {
 
 function updateWizIqnPreview() {
   const v = (document.getElementById('wizVolName').value.trim() || 'disk').replace(/[^a-z0-9._-]/gi, '-').toLowerCase();
-  document.getElementById('wizIqnPreview').value = ((STATE && STATE.default_iqn_prefix) || 'iqn.2026-12.local.fnos:') + v;
+  document.getElementById('wizIqnPreview').value = ((STATE && STATE.default_iqn_prefix) || 'iqn.2026-12.local.zfs:') + v;
 }
 
 function toggleWizAclBox() {
@@ -1652,7 +1545,7 @@ function renderWizStep4() {
 
 function renderWizWinCommands() {
   const targets = (STATE && STATE.targets) || [];
-  const chosen = document.getElementById('wizTargetSelect').value || WIZARD_CREATED_IQN || (targets[0] && targets[0].iqn) || 'iqn.2026-12.local.fnos:iscsi_disk';
+  const chosen = document.getElementById('wizTargetSelect').value || WIZARD_CREATED_IQN || (targets[0] && targets[0].iqn) || 'iqn.2026-12.local.zfs:iscsi_disk';
   const t = targets.find(x => x.iqn === chosen);
   const ip = (STATE && STATE.local_ips && STATE.local_ips[0]) || location.hostname;
   const port = (t && t.port) || 3260;
@@ -1685,7 +1578,7 @@ function openBackupModal() {
 }
 
 function downloadBackup() {
-  window.location.href = '/api/config/export';
+  window.location.href = API_BASE + '/api/config/export';
 }
 
 async function submitImportBackup() {
